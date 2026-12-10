@@ -5,7 +5,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
-<!-- RC_BUILD: 2026-12-10-v59-nao-repetir-hoje-adm-liberacao-aprovacao -->
+<!-- RC_BUILD: 2026-12-10-v60-servidor-geral-sincronia-skip-global -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <meta name="theme-color" content="#05030c" />
@@ -1612,8 +1612,8 @@
     <div class="syncline" id="diagLine" style="font-size:.75rem;opacity:.9" aria-live="polite">Áudio: aguardando a rádio… · volume 90%</div>
     <button type="button" id="radioRetry" class="btn ghost" hidden style="display:block;margin:8px auto 0">Tentar de novo</button>
     <div id="adminQuickBar" hidden>
-      <button type="button" id="admRefreshBtn" class="adm-refresh-btn">↻ Atualizar a rádio</button>
-      <span class="adm-refresh-info" id="admRefreshInfo" role="status">Vigia automático ativo · confere a música a cada 2s</span>
+      <button type="button" id="admRefreshBtn" class="adm-refresh-btn">↻ Atualizar a rádio (servidor geral)</button>
+      <span class="adm-refresh-info" id="admRefreshInfo" role="status">Atualiza o SERVIDOR pra TODOS: mesma faixa, mesmo ponto · vigia confere a cada 2s</span>
     </div>
     <div id="vinhetaBanner" hidden role="status" aria-live="polite"></div>
 
@@ -4211,6 +4211,13 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
        o ponto — entrar pelo relógio do aparelho era entrar fora de fase */
     measureClockOffset(true);
     loadCurrent(true);
+    /* ENTRADA NO PONTO (v60, caso do Rafa): quem entra DEPOIS cai no
+       ponto ao vivo da faixa, nunca no 0:00 dela. Se a faixa já estava
+       carregada neste aparelho, o loadCurrent só dá play de onde o
+       áudio parou — este é o posicionamento de entrada, o mesmo seek
+       único que o loadedmetadata faz na carga nova. */
+    var curIn = current();
+    if (curIn && !isYtTrack(curIn) && player.dataset.id === curIn.id) { try { syncToLive(); } catch(e){} }
     renderStage();
     retrackPresence();
   }
@@ -6249,6 +6256,7 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
       /* o servidor trocou a faixa: some o aviso de "aguardando avançar" */
       if (prevStateTrackId !== "__init__" && prevStateTrackId !== newTid) { var smQ = $("stallMsg"); if (smQ) smQ.textContent = ""; }
       var serverSwitched = prevStateTrackId !== "__init__" && prevStateTrackId !== newTid;
+      if (serverSwitched) lastServerSwitchAt = Date.now();
       if (serverSwitched && player.dataset.id && player.dataset.id !== newTid) {
         try { player.pause(); } catch(e){}
         delete player.dataset.id;
@@ -6340,6 +6348,11 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
        • faixa do servidor ainda fora da lista local → pede o
          refresh completo; quando a lista chega, o aparelho entra. */
   var followBusy = false, followStartedAt = null;
+  /* instante (neste aparelho) da última troca/pulso vindo do servidor:
+     quarentena pro claim local de fim de faixa — logo depois de uma
+     troca, um aparelho com relógio/duração velhos podia achar que a
+     faixa NOVA "já acabou" e pular OUTRA (o bug das 2 músicas) */
+  var lastServerSwitchAt = 0;
   function followServerTrack(){
     if (!state) return;
     if (!state.is_on) {
@@ -6361,16 +6374,28 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     if (isYtTrack(cur)) { if (player.dataset.id !== cur.id) loadCurrent(true); return; }
     if (player.dataset.id !== cur.id) { followStartedAt = state.started_at || null; loadCurrent(true); return; }
     if (followStartedAt && state.started_at && followStartedAt !== state.started_at) {
-      if (isFinite(player.duration) && player.duration > 0) {
-        followStartedAt = state.started_at;
-        syncToLive();
-      }
+      /* started_at mudou no SERVIDOR (skip do ADM, retomada ou pulso
+         de ressincronia do botão Atualizar): reposiciona UMA vez pro
+         ponto da rádio, sem esperar a duração carregar — o syncToLive
+         usa a duração conhecida ou a faixa buscável do áudio; sem
+         nenhuma das duas ele não busca, e o loadedmetadata posiciona
+         na entrada. Antes este ramo exigia duration > 0 e, sem ela,
+         o aparelho NUNCA ressincronizava (seguia fora do ponto). */
+      followStartedAt = state.started_at;
+      lastServerSwitchAt = Date.now();
+      try { syncToLive(); } catch(e){}
     } else if (state.started_at) followStartedAt = state.started_at;
     if (player.paused && !player.ended && !playBlocked) playRadio();
   }
   var fastSyncBusy = false;
   async function fastStateSync(){
-    if (fastSyncBusy || document.hidden) return;
+    /* v60: SEM o bloqueio de document.hidden — era ele que fazia o
+       skip do ADM "só passar no aparelho dele": quem estava com a
+       aba escondida/tela apagada ignorava a troca no servidor e
+       seguia na faixa velha até voltar pra aba. A consulta é 1 linha;
+       em segundo plano o navegador só espaça os timers, e o realtime
+       continua sendo o caminho rápido. */
+    if (fastSyncBusy) return;
     fastSyncBusy = true;
     try {
       var r = await db.from("radio_state").select("*").eq("id", 1).single();
@@ -6383,6 +6408,7 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
       state = Object.assign({}, state || {}, ns);
       prevStateTrackId = ns.current_track_id;
       prevStartedAt = ns.started_at || null;
+      lastServerSwitchAt = Date.now();
       try { followServerTrack(); } catch(e){}
       try { renderStage(); } catch(e){}
       if (prevId !== ns.current_track_id && ns.is_on && ns.current_track_id) { try { vinAutoOnTrackChange(ns.current_track_id); } catch(e){} }
@@ -6413,11 +6439,12 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
       setTimeout(function(){ try { refresh(); } catch(e){} }, 3200);
     }, Math.round(remain * 1000) + 400);
   }
-  /* POLLING LEVE DE 2s (v55): confere SÓ o radio_state a cada 2s com
-     a página visível — se o realtime cair ou atrasar, é este polling
-     que impede um aparelho de ficar numa música e outro em outra.
-     A trava fastSyncBusy + document.hidden já mora no fastStateSync. */
-  setInterval(function(){ if (!document.hidden) fastStateSync(); }, 2000);
+  /* POLLING LEVE DE 2s (v55, sem trava de aba na v60): confere SÓ o
+     radio_state a cada 2s, com a página visível OU escondida — se o
+     realtime cair ou atrasar, é este polling que impede um aparelho
+     de ficar numa música e outro em outra, inclusive com a tela
+     apagada ouvindo a rádio. */
+  setInterval(function(){ fastStateSync(); }, 2000);
 
   /* ---------- sinal real, histórico do dia e Top 10 ---------- */
   function numField(t, names){
@@ -8172,8 +8199,12 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
          tentativa (sem nunca pular a faixa NOVA que entrou no
          lugar) e o resultado aparece na tela pro ADM. */
       if (!isAdmin() || !state || skipBusy) return;
-      if (!state.is_on) { setMsg("radioMsg", "A rádio está parada — liga a rádio pra pular de faixa.", "err"); return; }
       skipBusy = true;
+      /* confere o estado FRESCO do servidor antes de mirar a faixa:
+         com o snapshot local velho, o skip mirava uma faixa que já
+         tinha saído do ar — e o pulo "só passava" neste aparelho */
+      try { await refresh(); } catch(e){}
+      if (!state || !state.is_on) { skipBusy = false; setMsg("radioMsg", "A rádio está parada — liga a rádio pra pular de faixa.", "err"); return; }
       var wantId = state.current_track_id || null;
       setMsg("radioMsg", "Pulando pra próxima faixa pra todo mundo…", "");
       try {
@@ -8575,6 +8606,13 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
        sempre — sem pulo automático indevido. */
     opts = opts || {};
     var manual = !!opts.manual;
+    /* MANUAL (skip do ADM, bloquear/apagar a faixa do ar): confere a
+       FILA FRESCA do servidor antes de escolher a próxima. Sem isso, a
+       "próxima" saía da lista LOCAL do aparelho do ADM — se ela estava
+       velha (alguém pediu música, uma faixa foi bloqueada), o skip
+       gravava a faixa errada ou nem valia pros outros (o caso grave:
+       Marcos pulou, só passou no aparelho dele e o resto dessincronizou). */
+    if (manual) { try { await refresh(); } catch(e){} }
     try {
       var fr = await db.from("radio_state").select("*").eq("id", 1).single();
       if (!fr.error && fr.data) state = Object.assign({}, state || {}, fr.data);
@@ -8609,6 +8647,7 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
         } catch(e){}
         lastBoostPick = null;
         advancingAt = Date.now();
+        lastServerSwitchAt = Date.now();
         state = Object.assign({}, state, pl);
         try { followServerTrack(); } catch(e){}
         try { fastStateSync(); } catch(e){}
@@ -8674,7 +8713,14 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
       ((player.dataset.id === cur.id && player.ended) || (localDur > 0 && liveOffset() >= localDur + 3));
     if (localEnded) {
       if (advRpc.endTrack !== cur.id) { advRpc.endTrack = cur.id; advRpc.endAt = now; }
-      if (now - advRpc.endAt >= 2500 && advRpc.claimTrack !== cur.id) {
+      /* QUARENTENA PÓS-TROCA (v60): nos 6s depois de qualquer troca
+         vinda do servidor (skip do ADM, pulso de ressincronia, avanço),
+         o claim local NÃO sai — um aparelho com started_at/duração
+         ainda velhos achava que a faixa NOVA "já acabou" e pulava
+         OUTRA por cima (o caso do Rafa: entrou e já tinham passado
+         2 músicas). O RPC acima segue livre: quem decide nele é o
+         servidor, com o relógio dele. */
+      if (now - advRpc.endAt >= 2500 && advRpc.claimTrack !== cur.id && now - (lastServerSwitchAt || 0) > 6000) {
         advRpc.claimTrack = cur.id;
         advRpc.busy = true; advRpc.lastAt = now; advRpc.lastTrack = cur.id;
         try { await doAdvance(); } catch(e){}
@@ -8713,16 +8759,22 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
   document.addEventListener("visibilitychange", function(){
     if (document.hidden) return;
     try { db.auth.getSession(); } catch(e){}
-    /* voltou pra aba: remede o relógio e confere o estado no servidor.
-       Resync NÃO avança faixa e NÃO busca posição (v40): se a faixa
-       é a mesma e pausou com a aba congelada, só retoma o play de
-       onde está — nada de seek seco pro ponto ao vivo. */
+    /* voltou pra aba: remede o relógio e confere o estado no servidor
+       ANTES de tocar qualquer coisa (v60). Enquanto a aba estava
+       escondida, a rádio pode ter trocado (skip do ADM, avanço) —
+       dar loadCurrent com o estado velho tocava a música antiga até
+       o refresh chegar (parte do bug "o skip só passou no aparelho
+       de quem pulou"). Agora: refresh primeiro; só então carrega a
+       faixa que o SERVIDOR diz, já no ponto ao vivo dela. */
     measureClockOffset(true);
-    refresh();
-    if (listening || (wantSound && soundUnlocked)) {
-      listening = true;
-      loadCurrent(true);
-    }
+    var rp = refresh();
+    var resumeAfter = function(){
+      if (listening || (wantSound && soundUnlocked)) {
+        listening = true;
+        loadCurrent(true);
+      }
+    };
+    if (rp && rp.then) rp.then(resumeAfter, resumeAfter); else resumeAfter();
   });
 
   /* ---------- conta ---------- */
@@ -11448,18 +11500,89 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
           dela não anda há 5s (ou já acabou sem disparar o fim) →
           encerra a vinheta e devolve o volume na hora, sem esperar
           os 12s da rede antiga.
-     O botão do ADM (forceRadioUpdate) usa a MESMA atualização:
-     remede o relógio, confere o estado leve, recarrega tudo e, se
-     este aparelho estiver fora da faixa certa ou travado, recoloca
-     na faixa ao vivo. */
+     O vigia automático (forceRadioUpdate com manual=false) usa a
+     atualização LOCAL: remede o relógio, confere o estado leve,
+     recarrega tudo e, se este aparelho estiver fora da faixa certa
+     ou travado, recoloca na faixa ao vivo. Aparelho comum nunca
+     escreve no servidor por esse caminho.
+     O BOTÃO do ADM (manual=true) é OUTRA coisa (v60 — pedido do
+     Marcos: "o botão de atualizar rádio tem que atualizar o
+     servidor geral, pra todas tocarem em sincronia"): ele grava um
+     PULSO DE RESSINCRONIA no radio_state do SERVIDOR
+     (globalRadioResync) e só depois atualiza este aparelho. Todos
+     os outros aparelhos — visíveis ou em segundo plano — recebem a
+     ordem pelo realtime/polling de 2s e buscam o MESMO ponto da
+     MESMA faixa: um player só pra geral. */
   var admUpdBusy = false, admUpdLastAt = 0;
+  /* PULSO GLOBAL DE RESSINCRONIA (só ADM, só pelo botão): relê o
+     radio_state fresco, mede o relógio do servidor e REANCORA a
+     faixa atual NO SERVIDOR — started_at novo, calculado pelo
+     relógio do servidor, preservando a posição ao vivo. A posição
+     NÃO muda; o que muda é o carimbo, e é ele que faz cada aparelho
+     detectar a ordem (fastStateSync/followServerTrack comparam o
+     started_at) e buscar o ponto da rádio UMA vez: todo mundo na
+     mesma faixa, no mesmo segundo. Se a faixa já acabou no relógio
+     do servidor, em vez de reancorar posição morta, avança pra
+     próxima pra todos (doAdvance). Rádio parada ou sem faixa: só
+     renova o carimbo do estado — o realtime espalha e todos
+     conferem/obedecem. A escrita é CAS no (faixa + started_at +
+     updated_at) lidos: se outro comando (skip/parar) venceu no
+     mesmo segundo, NADA é sobrescrito — devolve "moved" e a tela
+     mostra o estado real. Retorna { ok, mode } com mode =
+     pulse | advanced | off | idle | moved | error. */
+  async function globalRadioResync(){
+    await measureClockOffset(true);
+    var fr = await db.from("radio_state").select("*").eq("id", 1).single();
+    if (fr.error) throw fr.error;
+    var fresh = fr.data;
+    if (!fresh) throw new Error("radio_state vazio");
+    state = Object.assign({}, state || {}, fresh);
+    var hasUpd = Object.prototype.hasOwnProperty.call(fresh, "updated_at");
+    var nowIso = new Date().toISOString();
+    if (!fresh.is_on || !fresh.current_track_id) {
+      var idlePayload = { is_on: !!fresh.is_on, current_track_id: fresh.current_track_id || null, started_at: fresh.started_at || null };
+      if (hasUpd) idlePayload.updated_at = nowIso;
+      var idleClaim = await claimRadioState(idlePayload, { id: fresh.current_track_id || null, started: fresh.started_at || null, hasUpd: hasUpd, updated: fresh.updated_at || null });
+      if (idleClaim.error) throw idleClaim.error;
+      if (!idleClaim.ok) return { ok: false, mode: "moved" };
+      state = Object.assign({}, state || {}, idlePayload);
+      return { ok: true, mode: fresh.is_on ? "idle" : "off" };
+    }
+    var curG = trackById(fresh.current_track_id);
+    var durG = curG ? (durMap[curG.id] || numField(curG, ["duration_seconds", "duration", "duracao"]) || 0) : 0;
+    var posG = fresh.started_at ? (serverNowMs() - new Date(fresh.started_at).getTime()) / 1000 : 0;
+    if (durG > 0 && posG >= durG + 2) {
+      var advG = await doAdvance({ manual: true, expectTrackId: fresh.current_track_id });
+      if (advG === "claimed") return { ok: true, mode: "advanced" };
+      if (advG === "moved") return { ok: false, mode: "moved" };
+      return { ok: false, mode: "error" };
+    }
+    var newStarted = new Date(serverNowMs() - Math.max(0, posG) * 1000).toISOString();
+    if (newStarted === fresh.started_at) newStarted = new Date(new Date(newStarted).getTime() + 1).toISOString();
+    var pulse = { current_track_id: fresh.current_track_id, started_at: newStarted, is_on: true };
+    if (hasUpd) pulse.updated_at = nowIso;
+    var claim = await claimRadioState(pulse, { id: fresh.current_track_id, started: fresh.started_at || null, hasUpd: hasUpd, updated: fresh.updated_at || null });
+    if (claim.error) throw claim.error;
+    if (!claim.ok) {
+      try { var fr2 = await db.from("radio_state").select("*").eq("id", 1).single(); if (fr2.data) state = Object.assign({}, state || {}, fr2.data); } catch(e){}
+      return { ok: false, mode: "moved" };
+    }
+    state = Object.assign({}, state || {}, pulse);
+    lastServerSwitchAt = Date.now();
+    return { ok: true, mode: "pulse" };
+  }
   async function forceRadioUpdate(manual){
     if (admUpdBusy) return;
     admUpdBusy = true;
     var btn = $("admRefreshBtn"), info = $("admRefreshInfo");
     if (btn) btn.disabled = true;
-    if (info) info.textContent = "Atualizando a rádio…";
+    if (info) info.textContent = (manual && isAdmin()) ? "Atualizando o SERVIDOR GERAL da rádio…" : "Atualizando a rádio…";
+    var globalRes = null, globalFailed = false;
     try {
+      if (manual && isAdmin()) {
+        try { globalRes = await globalRadioResync(); }
+        catch(eG){ globalFailed = true; try { console.error("[Resonance resync global]", eG); } catch(_){ } }
+      }
       measureClockOffset(true);
       await fastStateSync();
       await refresh();
@@ -11471,10 +11594,36 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
           try { delete player.dataset.id; } catch(e){}
           loadCurrent(true);
         } else if (player.paused) playRadio();
+        else { try { syncToLive(); } catch(e){} } /* este aparelho também entra no ponto que o servidor mandou */
       }
       admUpdLastAt = Date.now();
-      if (info) info.textContent = "Atualizada às " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " · vigia ativo";
-      if (manual) setMsg("radioMsg", "Rádio atualizada: estado, fila e faixa conferidos neste aparelho.", "ok");
+      var hh = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      if (manual) {
+        if (globalFailed) {
+          if (info) info.textContent = "O servidor geral não confirmou — este aparelho atualizou; o vigia segue tentando.";
+          setMsg("radioMsg", "Não consegui gravar a atualização no servidor geral agora (confere a conexão). Este aparelho atualizou e o vigia continua tentando sozinho.", "err");
+        } else if (globalRes && globalRes.mode === "pulse") {
+          if (info) info.textContent = "Servidor geral atualizado às " + hh + " · todos os aparelhos no mesmo ponto";
+          setMsg("radioMsg", "Servidor geral atualizado: TODOS os aparelhos ressincronizam agora — mesma faixa, mesmo ponto, junto.", "ok");
+        } else if (globalRes && globalRes.mode === "advanced") {
+          if (info) info.textContent = "Servidor geral atualizado às " + hh + " · a rádio avançou pra todos";
+          setMsg("radioMsg", "Servidor geral atualizado: a faixa já tinha acabado no servidor — a rádio avançou pra próxima pra todo mundo, junto.", "ok");
+        } else if (globalRes && globalRes.mode === "off") {
+          if (info) info.textContent = "Servidor geral atualizado às " + hh + " · rádio parada pra todos";
+          setMsg("radioMsg", "Servidor geral atualizado: a rádio está parada — e parada pra todo mundo.", "ok");
+        } else if (globalRes && globalRes.mode === "moved") {
+          if (info) info.textContent = "O servidor já tinha mudado às " + hh + " · todos no estado mais novo";
+          setMsg("radioMsg", "Outro comando chegou junto no servidor — ninguém sobrescreveu nada: todo mundo está no estado mais novo da rádio.", "");
+        } else if (globalRes) {
+          if (info) info.textContent = "Servidor geral atualizado às " + hh + " · estado e fila conferidos pra todos";
+          setMsg("radioMsg", "Servidor geral atualizado: estado e fila conferidos — todos os aparelhos conferem e seguem juntos.", "ok");
+        } else {
+          if (info) info.textContent = "Atualizada às " + hh + " · vigia ativo";
+          setMsg("radioMsg", "Rádio atualizada: estado, fila e faixa conferidos neste aparelho.", "ok");
+        }
+      } else if (info) {
+        info.textContent = "Atualizada às " + hh + " · vigia ativo";
+      }
     } catch(e) {
       if (info) info.textContent = "A atualização falhou neste aparelho — o vigia segue tentando sozinho.";
       if (manual) setMsg("radioMsg", "Não consegui atualizar agora — confira a conexão; o vigia automático continua tentando.", "err");
