@@ -5,7 +5,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
-<!-- RC_BUILD: 2026-12-10-v58-servidor-manda-skip-parar-sync-vinheta-senha -->
+<!-- RC_BUILD: 2026-12-10-v59-nao-repetir-hoje-adm-liberacao-aprovacao -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <meta name="theme-color" content="#05030c" />
@@ -211,6 +211,21 @@
   }
   .pill.neutral{border-color:var(--line);color:#e9e4ff}
   .pill:active{transform:scale(.98)}
+  /* ---------- comando do ADM perto do player: NÃO REPETIR HOJE ---------- */
+  #admTodayBar{
+    display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;
+    margin:14px auto 0;max-width:520px;text-align:center;
+  }
+  .adm-today-btn{
+    border-radius:999px;padding:11px 18px;font-weight:800;font-size:.95rem;min-height:46px;
+    border:1px solid rgba(255,77,109,.6);background:rgba(80,6,20,.55);color:#ffb3c0;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  }
+  .adm-today-btn.release{border-color:rgba(61,220,151,.55);background:rgba(6,40,26,.55);color:#8ff5c8}
+  .adm-today-btn:active{transform:scale(.98)}
+  .adm-today-info{color:var(--muted);font-size:.82rem;line-height:1.35;flex:1 1 180px;text-align:left}
+  @media (max-width:640px){.adm-today-info{text-align:center;flex-basis:100%}}
+  .badge.todayblock{background:rgba(255,77,109,.18);color:#ff9db1}
 
   .nextlabel{
     text-align:center;color:var(--muted);font-size:.78rem;font-weight:700;
@@ -1581,6 +1596,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6.8v10.4c0 .8.9 1.3 1.6.9l7.4-5.2c.6-.4.6-1.3 0-1.7L7.6 5.9c-.7-.4-1.6.1-1.6.9zM17 6h2v12h-2z"/></svg>
       </button>
     </div>
+    <div id="admTodayBar" hidden>
+      <button type="button" id="btnNoRepeatToday" class="adm-today-btn">🚫 Não repetir hoje</button>
+      <span class="adm-today-info" id="admTodayInfo">Comando do ADM: a faixa atual não repete mais hoje.</span>
+    </div>
     <div class="vol" id="volBox" hidden>
       <svg viewBox="0 0 24 24" width="19" height="19" style="fill:var(--muted);flex:0 0 19px" aria-hidden="true"><path d="M4 9v6h4l5 4.5v-15L8 9H4zm12.5 3a3.5 3.5 0 0 0-2-3.15v6.3a3.5 3.5 0 0 0 2-3.15zm-2-7.6v2.1a5.5 5.5 0 0 1 0 11v2.1a7.5 7.5 0 0 0 0-15.2z"/></svg>
       <input id="vol" type="range" min="0" max="100" value="90" aria-label="Volume" />
@@ -2780,10 +2799,15 @@ create policy "radio audio leitura casada com a faixa" on storage.objects
           <span class="tl-t">“Quem está na sala” oculta — abre quando você quiser</span>
           <span class="tl-d">A lista de quem está na sala agora fica recolhida por padrão na página inicial, mostrando só o título e a contagem. É só tocar em “Mostrar” pra abrir a lista completa — perfis, falar com o ADM e chat direto continuam lá dentro — e em “Ocultar” pra fechar de novo. Se alguém te chamar no chat direto, a seção abre sozinha pra você responder.</span>
         </li>
-        <li class="now">
-          <span class="tl-v">Versão atual · 09/12/2026</span>
+        <li>
+          <span class="tl-v">Passo 12 · 09/12/2026</span>
           <span class="tl-t">Vinhetas e bordões em pads do ADM + menu compacto + dissecação</span>
           <span class="tl-d">A rádio ganhou bordão próprio: <b>8 vinhetas gravadas em pads</b> no painel do player (“Resonance Core Rádio”, “Fala, galera da Rádio Resonance! Tão curtindo? Tá ligado?”, “Faça seu pedido de música”, salve da sala, segue o baile e mais). Só o ADM dispara: a vinheta toca pra <b>todo mundo que está ouvindo</b> ao mesmo tempo, a <b>música abaixa em rampa até 15% e volta sozinha no fim — sem pausar, sem travar e com vigia que impede qualquer volume preso</b> — e o disparo fica registrado no chat da sala. Quem ainda não liberou o som no aparelho vê o aviso e ouve a vinheta no primeiro toque. No chat da sala entraram os <b>bordões de texto</b> (um toque e a frase vai pra sala). O <b>menu foi otimizado</b>: trio principal enxuto, grade de atalhos curtos pras funções do dia a dia, seção ADM própria e frases longas fora — compacto e rápido no celular e no PC. E a rádio passou por <b>nova dissecação completa</b>: conferidos todos os botões, telas e referências internas; corrigido o estado vazio do chat direto (que apontava pra um elemento que não existia), removido código morto da conversa direta e atualizado o cache do app instalável. Som, fila e chat não foram tocados no caminho — só onde a correção era direta e segura.</span>
+        </li>
+        <li class="now">
+          <span class="tl-v">Versão atual · 10/12/2026</span>
+          <span class="tl-t">Comando do ADM: “Não repetir hoje”, colado no player</span>
+          <span class="tl-d">O ADM ganhou um botão <b>“🚫 Não repetir hoje”</b> logo abaixo dos controles do player (e também no comando da rádio e na ficha/biblioteca): um toque e a faixa <b>sai do ar na hora pra todo mundo, sai da fila, do replay do dia e do Top 10</b> — não repete mais hoje em aparelho nenhum. É o comando pra <b>demo ou arquivo indesejado</b>: a faixa fica guardada na biblioteca do dono como <b>“bloqueada hoje”</b> e <b>não volta sozinha nem pela mão do dono</b> — ela só sai da biblioteca de novo com <b>aprovação do ADM</b>, no botão <b>Liberar</b>. Pedido de ouvinte também não fura o bloqueio: aprovar pedido de faixa bloqueada hoje é recusado até o ADM liberar.</span>
         </li>
       </ol>
     </div>
@@ -3112,6 +3136,7 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
      Cada faixa entra com bilhetes no saco: 1 bilhete normal, 2–3 pras do
      Top 10 (sinal real: curtidas se existirem, senão comentários/plays).
      Nunca repete em seguida e as últimas ficam em resfriamento. */
+  var todayBlockMap = {};         /* id -> dia (SP) do comando "não repetir hoje" do ADM: a faixa fica bloqueada e só sai da biblioteca de novo com aprovação do ADM */
   var shuffleBag = [];            /* bilhetes (ids, com repetições do Top 10) que faltam neste ciclo */
   var shuffleDone = {};           /* ids que já saíram neste ciclo */
   var shuffleLastId = null;       /* última faixa escolhida pelo replay */
@@ -3138,7 +3163,9 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     if (t.status === "queued") return '<span class="badge">Na fila</span>';
     if (t.status === "played") return '<span class="badge played">Já tocou</span>';
     if (t.status === "private") return '<span class="badge mine">Privada · só sua</span>';
-    if (t.status === "blocked") return '<span class="badge blocked">Bloqueada pelo ADM</span>';
+    if (t.status === "blocked") return isTodayBlocked(t)
+      ? '<span class="badge todayblock">Bloqueada hoje · só ADM libera</span>'
+      : '<span class="badge blocked">Bloqueada pelo ADM</span>';
     return '<span class="badge played">' + esc(t.status) + '</span>';
   }
   function enteredLabel(t){
@@ -4442,6 +4469,29 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     $("btnSkipSide").hidden = !isAdmin();
     /* botão Atualizar a rádio: só o ADM vê, na tela inicial */
     var aqb = $("adminQuickBar"); if (aqb) aqb.hidden = !isAdmin();
+    /* comando NÃO REPETIR HOJE, colado no player: só o ADM vê, e só
+       com faixa no ar. Faixa já bloqueada hoje (marcada por outro
+       aparelho e ainda no ar aqui) vira botão de LIBERAR — a volta
+       dela é a aprovação do ADM, nunca automática. */
+    var atb = $("admTodayBar");
+    if (atb) {
+      atb.hidden = !(isAdmin() && cur);
+      if (!atb.hidden) {
+        var tBtn = $("btnNoRepeatToday"), tInfo = $("admTodayInfo");
+        var tbCur = cur;
+        if (isTodayBlocked(cur)) {
+          tBtn.textContent = "🔓 Liberar esta faixa (aprovação ADM)";
+          tBtn.classList.add("release");
+          tBtn.onclick = function(){ RC.unblockTrack(tbCur.id); };
+          if (tInfo) tInfo.textContent = "Esta faixa está bloqueada hoje — fora do ar e do replay. Ela só sai da biblioteca de novo com a sua aprovação.";
+        } else {
+          tBtn.textContent = "🚫 Não repetir hoje";
+          tBtn.classList.remove("release");
+          tBtn.onclick = function(){ RC.noRepeatToday(tbCur.id); };
+          if (tInfo) tInfo.textContent = "Comando do ADM: “" + cur.title + "” não repete mais hoje — sai do ar, da fila e do replay, e só volta com a sua aprovação.";
+        }
+      }
+    }
 
     renderDancers();
     renderLoungeScreen();
@@ -4450,6 +4500,7 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
         '<div class="adm-row">' +
           '<button type="button" class="pill" onclick="RC.toggleRadio()">' + (state.is_on ? "⏸ Parar a rádio" : "▶ Ligar a rádio") + "</button>" +
           '<button type="button" class="pill neutral" onclick="RC.skip()">⏭ Pular faixa</button>' +
+          (cur ? '<button type="button" class="pill" style="border-color:rgba(255,77,109,.55);color:#ff9db1" onclick="RC.noRepeatToday(\'' + cur.id + '\')">🚫 Não repetir hoje</button>' : "") +
           '<button type="button" class="pill neutral" onclick="RC.regenCovers()">🔄 Regerar capas</button>' +
           '<button type="button" class="pill neutral" onclick="RC.openUsers()">👥 Registro de usuários</button>' +
           (cur && isMasterAdmin() ? '<button type="button" class="pill" style="border-color:rgba(255,184,77,.6);color:var(--gold)" onclick="RC.openBoost(\'' + cur.id + '\')">🎛️ Programar promoção</button>' : "") +
@@ -4572,7 +4623,9 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     var acts = "";
     acts += trackLikeBtnHtml(t, false);
     if (t.status === "blocked" && !isAdmin())
-      acts += '<span class="badge blocked">Bloqueada pelo ADM · não toca</span>';
+      acts += isTodayBlocked(t)
+        ? '<span class="badge todayblock">Bloqueada hoje · só volta com aprovação do ADM</span>'
+        : '<span class="badge blocked">Bloqueada pelo ADM · não toca</span>';
     else
       acts += '<button type="button" class="btn small ghost" onclick="RC.preview(\'' + t.id + '\')">' + ((pvId === t.id && !pv.paused) ? "⏸ Pausar prévia" : "▶ Prévia") + '</button>';
     if (!inFicha) acts += '<button type="button" class="btn small ghost" onclick="RC.openTrack(\'' + t.id + '\')">Ficha</button>';
@@ -4611,9 +4664,15 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
        vale pra faixa de qualquer um, inclusive a que está no ar
        (a rádio avança pra próxima pra todo mundo na hora). */
     if (isAdmin() && t.status === "blocked")
-      acts += '<button type="button" class="btn small" onclick="RC.unblockTrack(\'' + t.id + '\')">🔓 Desbloquear (ADM)</button>';
-    else if (isAdmin() && t.status !== "removed")
+      acts += '<button type="button" class="btn small" onclick="RC.unblockTrack(\'' + t.id + '\')">' + (isTodayBlocked(t) ? "🔓 Liberar (aprovação ADM)" : "🔓 Desbloquear (ADM)") + '</button>';
+    else if (isAdmin() && t.status !== "removed") {
+      /* NÃO REPETIR HOJE também na ficha/biblioteca: vale pra faixa da
+         rádio (na fila, no ar ou já tocada) — demo ou arquivo
+         indesejado cai fora do dia e só volta com aprovação do ADM */
+      if (isRadioTrack(t) || (cur && t.id === cur.id))
+        acts += '<button type="button" class="btn small danger" onclick="RC.noRepeatToday(\'' + t.id + '\')">🚫 Não repetir hoje</button>';
       acts += '<button type="button" class="btn small danger" onclick="RC.blockTrack(\'' + t.id + '\')">🚫 Bloquear (ADM)</button>';
+    }
     if (isAdmin() && !isMine)
       acts += '<button type="button" class="btn small danger" onclick="RC.deleteTrackAdm(\'' + t.id + '\')">🗑 Apagar (ADM)</button>';
     if (isAdmin() && t.status !== "queued")
@@ -6170,6 +6229,10 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
       /* a coluna updated_at existe nas faixas? é ela que carimba a
          entrada na fila (ver queueStamp) — detecta uma vez e fica */
       if (!tracksHaveUpdAt) tracksHaveUpdAt = tracks.some(function(x){ return x && Object.prototype.hasOwnProperty.call(x, "updated_at"); });
+      /* carimbo do "não repetir hoje": se o servidor devolveu a data do
+         bloqueio de hoje, ela entra no mapa pra todos os aparelhos
+         mostrarem o selo certo (bloqueada hoje · só ADM libera) */
+      tracks.forEach(function(x){ if (x && x.no_repeat_date) todayBlockMap[x.id] = String(x.no_repeat_date).slice(0, 10); });
       /* nomes de quem publicou (atribuição + perfil do artista): só os que faltam, no máx. a cada 30s */
       if (Date.now() - namesAskedAt > 30000) {
         var missingIds = [];
@@ -6399,6 +6462,35 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     if (!iso) return false;
     var d = new Date(iso); if (isNaN(d)) return false;
     return spDayKey(d) === spDayKey(new Date());
+  }
+  /* ---------- NÃO REPETIR HOJE (comando do ADM, perto do player) ----------
+     O ADM marca a faixa e ela NÃO toca mais hoje: sai do ar (a rádio
+     avança pra próxima pra todo mundo), sai da fila, do replay do dia
+     e do Top 10 — a trava é o status "blocked", que já vale em todos
+     os aparelhos e em todos os caminhos (prévia, requeue, enviar pra
+     rádio). A faixa fica GUARDADA na biblioteca do dono como
+     "bloqueada hoje" e NÃO volta sozinha: nem o dono recoloca (os
+     caminhos dele recusam faixa bloqueada) — ela só sai da biblioteca
+     de novo com APROVAÇÃO DO ADM, no botão Liberar (unblockTrack).
+     É o caso da demo/arquivo indesejado: bloqueou hoje, só o ADM
+     aprova a volta. O dia do comando vai na coluna opcional
+     no_repeat_date (SQL pro ADM, uma vez, no Supabase:
+       alter table public.tracks add column if not exists no_repeat_date date;
+     sem a coluna, o comando funciona igual pelo status — só o selo
+     "bloqueada hoje" com a data é que não aparece nos outros
+     aparelhos, que veem o bloqueio comum do ADM). */
+  function todayBlockDate(t){
+    if (!t) return "";
+    if (t.no_repeat_date) return String(t.no_repeat_date).slice(0, 10);
+    return todayBlockMap[t.id] || "";
+  }
+  function isTodayBlocked(t){
+    if (!t || t.status !== "blocked") return false;
+    var d = todayBlockDate(t);
+    /* "hoje" é hoje mesmo (dia de SP): bloqueio de dia anterior continua
+       valendo como bloqueio comum do ADM (só ele libera, do mesmo jeito),
+       mas o selo "bloqueada hoje" não fica velho no dia seguinte */
+    return !!d && d === spDayKey(new Date());
   }
   function playedPool(){ return tracks.filter(function(x){ return x.status === "played"; }); }
   /* Histórico do dia: prioridade pras faixas que entraram hoje (horário de
@@ -8139,20 +8231,56 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
       setMsg("radioMsg", "🚫 “" + t.title + "” bloqueada pelo ADM — não toca mais em nenhum aparelho.", "ok");
       refresh();
     },
+    /* NÃO REPETIR HOJE (ADM): a faixa não toca mais hoje em aparelho
+       nenhum. Demo ou arquivo indesejado: sai do ar na hora (a rádio
+       avança pra próxima pra todo mundo), sai da fila, do replay do
+       dia e do Top 10, e fica guardada na biblioteca do dono como
+       bloqueada hoje. NÃO volta sozinha nem o dono recoloca: ela só
+       sai da biblioteca de novo com APROVAÇÃO DO ADM (o Liberar do
+       unblockTrack). A data do comando vai na coluna opcional
+       no_repeat_date; sem ela no servidor, vale o status blocked —
+       o bloqueio é o mesmo, só o selo com a data não viaja. */
+    noRepeatToday: async function(id){
+      if (!isAdmin()) { setMsg("radioMsg", "Só o ADM tira uma música do ar de hoje.", "err"); return; }
+      var t = trackById(id); if (!t) return;
+      if (t.status === "blocked") {
+        setMsg("radioMsg", "“" + t.title + "” já está bloqueada — não toca, e só volta com aprovação do ADM.", "");
+        return;
+      }
+      var wasCurrent = !!(state && state.current_track_id === id);
+      blockPrevStatus[id] = t.status;
+      var dayKey = spDayKey(new Date());
+      todayBlockMap[id] = dayKey;
+      var r = await db.from("tracks").update({ status: "blocked", no_repeat_date: dayKey }).eq("id", id);
+      if (r.error && colMissing(r.error)) r = await db.from("tracks").update({ status: "blocked" }).eq("id", id);
+      if (r.error) { delete todayBlockMap[id]; setMsg("radioMsg", friendlyErr(r.error), "err"); return; }
+      t.status = "blocked"; t.no_repeat_date = dayKey;
+      if (pvId === id) { try { pv.pause(); } catch(e){} }
+      if (wasCurrent && state && state.is_on) await doAdvance({ manual: true, expectTrackId: id });
+      setMsg("radioMsg", "🚫 “" + t.title + "” não repete mais hoje: saiu do ar, da fila e do replay do dia. Fica guardada na biblioteca e só sai de lá de novo com aprovação do ADM.", "ok");
+      refresh();
+    },
     unblockTrack: async function(id){
       if (!isAdmin()) { setMsg("radioMsg", "Só o ADM desbloqueia uma faixa.", "err"); return; }
       var t = trackById(id); if (!t) return;
-      /* volta pro status de antes do bloqueio; sem registro nesta
-         sessão, volta como PRIVADA (o dono manda pra rádio de novo
-         se quiser — desbloquear nunca publica por acidente) */
+      /* LIBERAR É A APROVAÇÃO DO ADM: faixa bloqueada hoje só sai da
+         biblioteca de novo por esta mão — nunca sozinha, nunca pelo
+         dono. Volta pro status de antes do bloqueio; sem registro
+         nesta sessão, volta como PRIVADA (o dono manda pra rádio de
+         novo se quiser — desbloquear nunca publica por acidente) */
+      var wasToday = isTodayBlocked(t);
       var prev = blockPrevStatus[id];
       var back = (prev && prev !== "blocked" && prev !== "removed") ? prev : "private";
       if (back === "playing") back = "played";
-      var r = await db.from("tracks").update({ status: back }).eq("id", id).eq("status", "blocked");
+      var r = await db.from("tracks").update({ status: back, no_repeat_date: null }).eq("id", id).eq("status", "blocked");
+      if (r.error && colMissing(r.error)) r = await db.from("tracks").update({ status: back }).eq("id", id).eq("status", "blocked");
       if (r.error) { setMsg("radioMsg", friendlyErr(r.error), "err"); return; }
-      t.status = back;
+      t.status = back; t.no_repeat_date = null;
       delete blockPrevStatus[id];
-      setMsg("radioMsg", "🔓 “" + t.title + "” desbloqueada" + (back === "private" ? " — voltou pra biblioteca privada do dono." : " — pode tocar de novo."), "ok");
+      delete todayBlockMap[id];
+      setMsg("radioMsg", wasToday
+        ? "🔓 “" + t.title + "” liberada por aprovação do ADM" + (back === "private" ? " — voltou pra biblioteca do dono, que pode mandar pra rádio de novo." : " — pode tocar de novo.")
+        : "🔓 “" + t.title + "” desbloqueada" + (back === "private" ? " — voltou pra biblioteca privada do dono." : " — pode tocar de novo."), "ok");
       refresh();
     },
     /* APAGAR (ADM, universal): vale pra faixa de qualquer usuário —
@@ -8242,9 +8370,20 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     },
     requeue: async function(id){
       var t = trackById(id); if (!t) return;
-      if (t.status === "blocked" && !isAdmin()) { setMsg("radioMsg", "“" + t.title + "” está bloqueada pelo ADM e não volta pra fila.", "err"); return; }
+      if (t.status === "blocked" && !isAdmin()) {
+        /* bloqueada hoje NÃO volta pela mão do dono: só com aprovação do ADM */
+        setMsg("radioMsg", isTodayBlocked(t)
+          ? "“" + t.title + "” está bloqueada hoje pelo ADM — ela só sai da biblioteca de novo com aprovação do ADM."
+          : "“" + t.title + "” está bloqueada pelo ADM e não volta pra fila.", "err");
+        return;
+      }
       var r = await db.from("tracks").update(enterQueuePayload(t)).eq("id", id);
       if (r.error) { setMsg("radioMsg", friendlyErr(r.error), "err"); return; }
+      /* ADM recolocando faixa bloqueada hoje = aprovação dele: limpa o carimbo */
+      if (t.no_repeat_date || todayBlockMap[id]) {
+        try { await db.from("tracks").update({ no_repeat_date: null }).eq("id", id); } catch(e){}
+        t.no_repeat_date = null; delete todayBlockMap[id];
+      }
       setMsg("radioMsg", "“" + t.title + "” voltou pra fila da rádio!", "ok");
       refresh();
     },
@@ -8269,7 +8408,9 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     },
     sendToRadio: async function(id){
       var t = trackById(id); if (!t || !me || t.owner_id !== me.id) return;
-      if (t.status === "blocked") { setMsg("radioMsg", "“" + t.title + "” está bloqueada pelo ADM e não entra na rádio.", "err"); return; }
+      if (t.status === "blocked") { setMsg("radioMsg", isTodayBlocked(t)
+        ? "“" + t.title + "” está bloqueada hoje pelo ADM — ela só sai da biblioteca de novo com aprovação do ADM."
+        : "“" + t.title + "” está bloqueada pelo ADM e não entra na rádio.", "err"); return; }
       var r = await db.from("tracks").update(enterQueuePayload(t)).eq("id", id);
       if (r.error) { setMsg("radioMsg", friendlyErr(r.error), "err"); return; }
       setMsg("radioMsg", "“" + t.title + "” foi pra fila da rádio!", "ok");
@@ -10577,6 +10718,13 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     var t = trackById(id); if (!t) { lcReqRenderList(); return; }
     if (!me) { lcSetMsg("Entre na conta pra pedir música.", "err"); showView("account"); return; }
     if (t.status === "queued" || t.status === "playing") { lcSetMsg("“" + t.title + "” já está na fila da rádio.", ""); lcReqRenderList(); return; }
+    if (t.status === "blocked") {
+      /* bloqueada (hoje) não entra por pedido: só sai da biblioteca com aprovação do ADM */
+      lcSetMsg(isTodayBlocked(t)
+        ? "“" + t.title + "” está bloqueada hoje pelo ADM — ela só sai da biblioteca de novo com aprovação do ADM."
+        : "“" + t.title + "” está bloqueada pelo ADM e não entra na rádio.", "err");
+      lcReqRenderList(); return;
+    }
     /* mesma faixa já pedida e esperando: não empilha comando pro ADM */
     var already = false;
     if (LC.cols) for (var i = 0; i < LC.msgs.length; i++) { var pt = lcReqPending(LC.msgs[i]); if (pt && pt.id === id) { already = true; break; } }
@@ -10626,6 +10774,14 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     var t = trackById(trackId);
     if (!t) { lcSetMsg("Essa faixa não está mais disponível pra entrar na fila.", "err"); lcRenderList(); return; }
     if (t.status === "queued" || t.status === "playing") { lcSetMsg("“" + t.title + "” já está na fila da rádio.", ""); lcRenderList(); return; }
+    if (t.status === "blocked") {
+      /* aprovar pedido NÃO fura o bloqueio de hoje: a faixa só sai da
+         biblioteca com a aprovação expressa do ADM no botão Liberar */
+      var bMsg = isTodayBlocked(t)
+        ? "“" + t.title + "” está bloqueada hoje — ela só sai da biblioteca com aprovação do ADM. Libera primeiro na biblioteca/ficha dela, depois aprova o pedido."
+        : "“" + t.title + "” está bloqueada pelo ADM e não entra na rádio.";
+      lcSetMsg(bMsg, "err"); setMsg("radioMsg", bMsg, "err"); lcRenderList(); return;
+    }
     lcCmdBusy = true;
     if (btn) { btn.disabled = true; btn.textContent = "Adicionando…"; }
     try {
@@ -10669,6 +10825,13 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
       if (t && (t.status === "queued" || t.status === "playing")) {
         lcSetMsg("“" + t.title + "” já está na fila da rádio.");
         lcRenderList();
+        return;
+      }
+      if (t && t.status === "blocked") {
+        var bMsg2 = isTodayBlocked(t)
+          ? "“" + t.title + "” está bloqueada hoje — ela só sai da biblioteca com aprovação do ADM. Libera primeiro na biblioteca/ficha dela."
+          : "“" + t.title + "” está bloqueada pelo ADM e não entra na rádio.";
+        lcSetMsg(bMsg2, "err"); setMsg("radioMsg", bMsg2, "err"); lcRenderList();
         return;
       }
       if (!t) {
