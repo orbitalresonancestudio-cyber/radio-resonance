@@ -3010,6 +3010,7 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
   var ICON_PAUSE_SM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/></svg>';
   function trackById(id){ return tracks.find(function(x){ return x.id === id; }) || null; }
   var durMap = {};
+  var tracksHaveUpdAt = false;   /* a tabela tracks tem updated_at? (detectado no refresh: é o carimbo de ENTRADA na fila) */
   var advancing = false, advancingAt = 0, prevStateTrackId = "__init__", prevStartedAt = null;
   /* Replay do dia (aleatório ponderado, sem repetição em sequência):
      fila escolhida tem prioridade; sem fila, sorteia do histórico do dia.
@@ -3204,10 +3205,39 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     return "image/jpeg";
   }
   function current(){ return state ? tracks.find(function(x){ return x.id === state.current_track_id; }) || null : null; }
+  /* ORDEM DA FILA = ORDEM DE ENTRADA NA FILA (correção da "fila
+     bugada"): antes a fila seguia o created_at (data de UPLOAD) —
+     uma faixa antiga aprovada/enviada agora FURAVA a fila e tocava
+     na frente de quem já esperava, e "tocar de novo" não ia pro fim.
+     Agora cada entrada na fila carimba updated_at (quando a coluna
+     existe no servidor) e a fila ordena por esse carimbo; sem a
+     coluna, cai pro created_at como antes. nextTrack, posições
+     exibidas e "sua posição" leem TODOS desta mesma ordem. */
+  function queueStamp(t){
+    if (!t) return 0;
+    var v = (tracksHaveUpdAt && t.updated_at) ? t.updated_at : t.created_at;
+    var ms = new Date(v || 0).getTime();
+    return isFinite(ms) ? ms : 0;
+  }
+  function enterQueuePayload(t){
+    var p = { status: "queued" };
+    if (tracksHaveUpdAt) {
+      var nowIso = new Date().toISOString();
+      p.updated_at = nowIso;
+      if (t) t.updated_at = nowIso;   /* este aparelho já ordena certo sem esperar o refresh */
+    }
+    return p;
+  }
   function upcoming(){
     var cur = current();
     return tracks.filter(function(x){
       return x.status === "queued" && (!cur || x.id !== cur.id);
+    }).sort(function(a, b){
+      var d = queueStamp(a) - queueStamp(b);
+      if (d) return d;
+      var dc = new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
+      if (dc) return dc;
+      return String(a.id) < String(b.id) ? -1 : 1;
     });
   }
   function fmt(sec){
@@ -3265,7 +3295,14 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
       clockOffsetMs = clockSamples.length > 1 ? Math.round(median * 0.65 + best.off * 0.35) : best.off;
       clockRttMs = best.rtt;
       if (typeof performance !== "undefined") {
-        clockAnchorServerMs = best.wallMid + clockOffsetMs;
+        /* ÂNCORA CONSISTENTE (correção da dessincronia): a âncora usa
+           o offset DA PRÓPRIA amostra campeã (best.off) com o instante
+           dela (wallMid/perfMid). Antes usava o offset MESCLADO de
+           amostras antigas (clockOffsetMs) sobre o instante da nova —
+           cada remedição deslocava o ponto da rádio em até ~1s e os
+           aparelhos ficavam se corrigindo/buscando sem motivo. O
+           clockOffsetMs suavizado segue só pro caminho sem âncora. */
+        clockAnchorServerMs = best.wallMid + best.off;
         clockAnchorPerf = best.perfMid;
       }
     }
@@ -5977,6 +6014,9 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
       /* privacidade no cliente: faixa privada de outro artista nunca entra
          em nenhuma lista desta página, mesmo se o servidor devolver */
       tracks = (t.data || []).filter(function(x){ return x.status !== "private" || (me && x.owner_id === me.id); });
+      /* a coluna updated_at existe nas faixas? é ela que carimba a
+         entrada na fila (ver queueStamp) — detecta uma vez e fica */
+      if (!tracksHaveUpdAt) tracksHaveUpdAt = tracks.some(function(x){ return x && Object.prototype.hasOwnProperty.call(x, "updated_at"); });
       /* nomes de quem publicou (atribuição + perfil do artista): só os que faltam, no máx. a cada 30s */
       if (Date.now() - namesAskedAt > 30000) {
         var missingIds = [];
@@ -7887,7 +7927,7 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     },
     requeue: async function(id){
       var t = trackById(id); if (!t) return;
-      var r = await db.from("tracks").update({ status: "queued" }).eq("id", id);
+      var r = await db.from("tracks").update(enterQueuePayload(t)).eq("id", id);
       if (r.error) { setMsg("radioMsg", friendlyErr(r.error), "err"); return; }
       setMsg("radioMsg", "“" + t.title + "” voltou pra fila da rádio!", "ok");
       refresh();
@@ -7903,7 +7943,7 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
       var t = trackById(id); if (!t) { rMsg("Essa faixa não está mais na lista.", "err"); return; }
       if (t.status !== "played") { rMsg("“" + t.title + "” já não está nas últimas tocadas — atualizando a lista…", ""); renderRecentMenu(); refresh(); return; }
       rMsg("Colocando “" + t.title + "” na fila de novo…", "");
-      var r = await db.from("tracks").update({ status: "queued" }).eq("id", id).eq("status", "played");
+      var r = await db.from("tracks").update(enterQueuePayload(t)).eq("id", id).eq("status", "played");
       if (r.error) { rMsg(friendlyErr(r.error), "err"); setMsg("radioMsg", friendlyErr(r.error), "err"); return; }
       rMsg("✓ “" + t.title + "” voltou pra fila — vai tocar de novo!", "ok");
       setMsg("radioMsg", "“" + t.title + "” voltou pra fila da rádio!", "ok");
@@ -7913,7 +7953,7 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     },
     sendToRadio: async function(id){
       var t = trackById(id); if (!t || !me || t.owner_id !== me.id) return;
-      var r = await db.from("tracks").update({ status: "queued" }).eq("id", id);
+      var r = await db.from("tracks").update(enterQueuePayload(t)).eq("id", id);
       if (r.error) { setMsg("radioMsg", friendlyErr(r.error), "err"); return; }
       setMsg("radioMsg", "“" + t.title + "” foi pra fila da rádio!", "ok");
       refresh();
@@ -8124,9 +8164,17 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
        assume pelo claim CAS (doAdvance): um aparelho só vence a
        corrida, os outros recebem "lost" e só leem — nunca pula no
        meio da faixa, porque a prova exige a faixa terminada aqui. */
-    var localDur = (player.dataset.id === cur.id && isFinite(player.duration) && player.duration > 0) ? player.duration : 0;
-    var localEnded = !isYtTrack(cur) && player.dataset.id === cur.id &&
-      (player.ended || (localDur > 0 && liveOffset() >= localDur + 3));
+    /* a duração conhecida vale de qualquer fonte confiável: o player
+       local, o durMap (metadados reais já medidos neste aparelho,
+       inclusive em prévia da mesma faixa) ou o duration_seconds do
+       servidor. Antes só o player.duration contava: se o áudio desta
+       faixa não carregava neste aparelho (arquivo falhando, aba em
+       segundo plano), a prova nunca se formava, o claim nunca saía
+       e a rádio travava em silêncio no fim da faixa pra todo mundo. */
+    var localDur = (player.dataset.id === cur.id && isFinite(player.duration) && player.duration > 0) ? player.duration
+      : (durMap[cur.id] || numField(cur, ["duration_seconds", "duration", "duracao"]) || 0);
+    var localEnded = !isYtTrack(cur) &&
+      ((player.dataset.id === cur.id && player.ended) || (localDur > 0 && liveOffset() >= localDur + 3));
     if (localEnded) {
       if (advRpc.endTrack !== cur.id) { advRpc.endTrack = cur.id; advRpc.endAt = now; }
       if (now - advRpc.endAt >= 2500 && advRpc.claimTrack !== cur.id) {
@@ -8846,7 +8894,7 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     var sent = [];
     for (var i = 0; i < picks.length; i++) {
       var p = picks[i];
-      var up = await db.from("tracks").update({ status: "queued" }).eq("id", p.id).eq("owner_id", me.id).eq("status", "private");
+      var up = await db.from("tracks").update(enterQueuePayload(p)).eq("id", p.id).eq("owner_id", me.id).eq("status", "private");
       if (!up.error) sent.push(p);
     }
     return sent;
@@ -9072,7 +9120,7 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
   var CH = { probed: false, missing: false, blocked: false, cols: null, readIsBool: false,
              msgs: [], inboxRows: null, peer: null, peerName: "",
              unread: 0, unreadBy: {}, subscribed: false, loading: false, toastPeer: null, toastTimer: null,
-             localReadIds: {} };
+             localReadIds: {}, ch: null, rtTries: 0, pollTimer: null };
   function chatColsDefault(){ return { user: "user_id", sender: "sender_id", body: "body", read: "read_at", time: "created_at", id: "id" }; }
   async function chatProbe(){
     if (CH.probed) return;
@@ -9094,23 +9142,82 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     };
     if (p.sample && typeof p.sample[CH.cols.read] === "boolean") CH.readIsBool = true;
   }
+  function chatSubscribe(){
+    if (!me || CH.subscribed || CH.missing || CH.blocked || !CH.cols) return;
+    CH.subscribed = true;
+    try {
+      if (CH.ch) { try { db.removeChannel(CH.ch); } catch(e){} CH.ch = null; }
+      CH.ch = db.channel("adm-chat-rt")
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "adm_messages" }, function(payload){ chatOnInsert(payload && payload.new); })
+        .subscribe(function(status){
+          if (status === "SUBSCRIBED") { CH.rtTries = 0; chatLoadUnread(true); }
+          else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+            /* canal caiu (rede, aba congelada, troca de conexão): antes
+               a assinatura morria em silêncio e NADA mais chegava —
+               nem mensagem, nem badge — até recarregar a página.
+               Agora agenda nova assinatura com espera crescente, igual
+               ao canal da rádio; o polling abaixo segura enquanto isso. */
+            CH.subscribed = false;
+            var wait = Math.min(30000, 3000 * Math.pow(1.6, Math.min(4, CH.rtTries)));
+            CH.rtTries++;
+            setTimeout(function(){ if (me && !CH.subscribed) chatSubscribe(); }, wait);
+          }
+        });
+    } catch(e){ CH.subscribed = false; }
+  }
   function chatEnsure(){
     if (!me) return;
     chatProbe().then(function(){
       chatLoadUnread();
-      if (!CH.subscribed && !CH.missing && !CH.blocked) {
-        CH.subscribed = true;
-        try {
-          db.channel("adm-chat-rt")
-            .on("postgres_changes", { event: "INSERT", schema: "public", table: "adm_messages" }, function(payload){ chatOnInsert(payload && payload.new); })
-            .subscribe();
-        } catch(e){}
-      }
+      chatSubscribe();
+      chatStartPoll();
     });
   }
+  /* RESERVA DO CHAT (polling): o realtime é o caminho rápido, mas se
+     ele cair ou a tabela não estiver respondendo no realtime, era
+     aqui que as mensagens pro ADM "bugavam": nada chegava, o badge
+     não mexia e a conversa aberta não atualizava. A cada 10s (página
+     visível) confere as não lidas e, com o chat aberto, recarrega a
+     conversa ou a caixa se algo mudou — mesmo remédio do chat da sala. */
+  function chatStartPoll(){
+    if (CH.pollTimer) return;
+    CH.pollTimer = setInterval(function(){
+      if (document.hidden) return;
+      chatPollOnce();
+    }, 10000);
+  }
+  async function chatPollOnce(){
+    if (!me || !CH.cols || CH.missing || CH.blocked) return;
+    try {
+      await chatLoadUnread(true);
+      if (currentView() !== "chat") return;
+      if (isAdmin() && !CH.peer) { if (CH.inboxRows) renderChatInbox(); return; }
+      var convUser = isAdmin() ? CH.peer : me.id;
+      if (!convUser) return;
+      var ic = CH.cols.id, tc = CH.cols.time;
+      var sigBefore = CH.msgs.length + "|" + (CH.msgs.length ? String(CH.msgs[CH.msgs.length - 1][ic]) : "");
+      var locals = CH.msgs.filter(function(m){ return String(m[ic] || "").indexOf("local-") === 0; });
+      await chatLoadThread();
+      /* eco otimista ainda sem confirmação do servidor não some no reload */
+      locals.forEach(function(lm){
+        var onServer = CH.msgs.some(function(m){ return m[CH.cols.sender] === lm[CH.cols.sender] && m[CH.cols.body] === lm[CH.cols.body] && Math.abs(new Date(m[tc]) - new Date(lm[tc])) < 30000; });
+        if (!onServer) CH.msgs.push(lm);
+      });
+      var sigAfter = CH.msgs.length + "|" + (CH.msgs.length ? String(CH.msgs[CH.msgs.length - 1][ic]) : "");
+      if (sigBefore !== sigAfter) { renderChatThread(); chatMarkRead(convUser); }
+    } catch(e){}
+  }
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) chatPollOnce(); });
   function chatResetSession(){
     CH.msgs = []; CH.inboxRows = null; CH.peer = null; CH.peerName = "";
     CH.unread = 0; CH.unreadBy = {}; CH.localReadIds = {};
+    /* saiu da conta (ou trocou de conta): derruba o canal e o polling.
+       Sem isso, a assinatura da conta antiga ficava viva e a próxima
+       conta nunca assinava de novo (CH.subscribed preso em true) —
+       o chat "parava de funcionar" depois de sair e entrar. */
+    if (CH.ch) { try { db.removeChannel(CH.ch); } catch(e){} CH.ch = null; }
+    CH.subscribed = false;
+    if (CH.pollTimer) { clearInterval(CH.pollTimer); CH.pollTimer = null; }
     chatRefreshBadges();
   }
   function chatRefreshBadges(){
@@ -9229,7 +9336,7 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
         for (var di = 0; di < CH.msgs.length; di++) {
           var lm = CH.msgs[di];
           if (String(lm[CH.cols.id]).indexOf("local-") === 0 && lm[CH.cols.sender] === row[CH.cols.sender] &&
-              lm[CH.cols.body] === row[CH.cols.body] && Math.abs(new Date(lm[CH.cols.time]) - new Date(row[CH.cols.time])) < 8000) { dupLocal = di; break; }
+              lm[CH.cols.body] === row[CH.cols.body] && Math.abs(new Date(lm[CH.cols.time]) - new Date(row[CH.cols.time])) < 30000) { dupLocal = di; break; }
         }
         if (dupLocal >= 0) { CH.msgs[dupLocal] = row; renderChatThread(); }
         else if (!CH.msgs.some(function(m){ return m[CH.cols.id] === row[CH.cols.id]; })) {
@@ -9924,7 +10031,7 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     try {
       if (isAdmin()) {
         /* ADM pedindo é o próprio comando: entra direto na fila */
-        var r = await db.from("tracks").update({ status: "queued" }).eq("id", id);
+        var r = await db.from("tracks").update(enterQueuePayload(t)).eq("id", id);
         if (r.error) throw r.error;
         t.status = "queued";
         /* rádio ligada e nada no ar: já entra tocando, igual ao
@@ -9967,7 +10074,7 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     lcCmdBusy = true;
     if (btn) { btn.disabled = true; btn.textContent = "Adicionando…"; }
     try {
-      var r = await db.from("tracks").update({ status: "queued" }).eq("id", trackId);
+      var r = await db.from("tracks").update(enterQueuePayload(t)).eq("id", trackId);
       if (r.error) throw r.error;
       t.status = "queued";
       /* rádio ligada e nada no ar: o pedido aprovado já entra tocando */
@@ -10032,7 +10139,7 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
         t = { id: ins.data[0].id, title: meta.title, artist: meta.artist, genre: "YouTube", status: "queued", storage_path: "yt:" + vid, owner_id: me.id };
         tracks.push(t);
       } else {
-        var up = await db.from("tracks").update({ status: "queued" }).eq("id", t.id);
+        var up = await db.from("tracks").update(enterQueuePayload(t)).eq("id", t.id);
         if (up.error) throw up.error;
         t.status = "queued";
       }
