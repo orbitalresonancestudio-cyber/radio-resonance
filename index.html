@@ -5,7 +5,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <meta http-equiv="Expires" content="0" />
-<!-- RC_BUILD: 2026-12-10-v60-servidor-geral-sincronia-skip-global -->
+<!-- RC_BUILD: 2026-12-10-v61-pulo-global-sem-regressao-de-estado -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <meta name="theme-color" content="#05030c" />
@@ -226,6 +226,21 @@
   .adm-today-info{color:var(--muted);font-size:.82rem;line-height:1.35;flex:1 1 180px;text-align:left}
   @media (max-width:640px){.adm-today-info{text-align:center;flex-basis:100%}}
   .badge.todayblock{background:rgba(255,77,109,.18);color:#ff9db1}
+  /* ---------- votação de skip da galera (v57 · Rafa) ---------- */
+  #skipVoteBar{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:14px auto 0;max-width:560px;text-align:center}
+  #skipVoteBar[hidden]{display:none}
+  .skipvote-btn{border-radius:999px;padding:11px 20px;font-weight:800;font-size:.95rem;min-height:46px;border:1px solid rgba(95,220,255,.55);background:rgba(8,38,54,.6);color:var(--cyan-hi);font-family:inherit;cursor:pointer}
+  .skipvote-btn:active{transform:scale(.98)}
+  .skipvote-btn[disabled]{opacity:.55;cursor:default}
+  .skipvote-btn.voted{border-color:rgba(61,220,151,.6);background:rgba(6,40,26,.55);color:#8ff5c8}
+  .skipvote-count{font-weight:800;color:#fff;font-size:.92rem}
+  .skipvote-msg{flex:1 1 100%;color:var(--muted);font-size:.85rem;line-height:1.4;min-height:1.2em}
+  .skipvote-msg.ok{color:var(--ok)}
+  /* ---------- Sobre: atualizações com o nome de quem inseriu ---------- */
+  .upd-list{margin:10px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+  .upd-list li{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 13px;border-radius:14px;background:rgba(124,92,255,.06);border:1px solid rgba(139,118,255,.16);font-size:.95rem}
+  .upd-list .upd-who{flex:0 0 auto;font-weight:800;font-size:.8rem;letter-spacing:.04em;color:var(--gold);white-space:nowrap}
+  .upd-list .upd-who.rafa{color:var(--cyan-hi)}
 
   .nextlabel{
     text-align:center;color:var(--muted);font-size:.78rem;font-weight:700;
@@ -1600,6 +1615,14 @@
       <button type="button" id="btnNoRepeatToday" class="adm-today-btn">🚫 Não repetir hoje</button>
       <span class="adm-today-info" id="admTodayInfo">Comando do ADM: a faixa atual não repete mais hoje.</span>
     </div>
+    <!-- votação de skip da galera: a decisão é do servidor (mínimo 3
+         votos e 60% dos presentes, cooldown de 30s); usuário comum
+         continua sem pular sozinho — o pulo imediato é só do ADM -->
+    <div id="skipVoteBar" hidden>
+      <button type="button" id="btnVoteSkip" class="skipvote-btn">⏭ Votar para pular</button>
+      <span class="skipvote-count" id="skipVoteCount" aria-live="polite"></span>
+      <span class="skipvote-msg" id="skipVoteMsg" role="status" aria-live="polite"></span>
+    </div>
     <div class="vol" id="volBox" hidden>
       <svg viewBox="0 0 24 24" width="19" height="19" style="fill:var(--muted);flex:0 0 19px" aria-hidden="true"><path d="M4 9v6h4l5 4.5v-15L8 9H4zm12.5 3a3.5 3.5 0 0 0-2-3.15v6.3a3.5 3.5 0 0 0 2-3.15zm-2-7.6v2.1a5.5 5.5 0 0 1 0 11v2.1a7.5 7.5 0 0 0 0-15.2z"/></svg>
       <input id="vol" type="range" min="0" max="100" value="90" aria-label="Volume" />
@@ -1607,13 +1630,25 @@
     </div>
     <div class="msg" id="radioMsg" role="status"></div>
     <div class="stall" id="stallMsg" role="status"></div>
-    <div class="sync-master" aria-live="polite"><span class="sync-pill" id="syncPill"><i></i><span id="syncPillTxt">Ao vivo · sincronizado com a rádio</span></span></div>
+    <div class="sync-master" aria-live="polite"><span class="sync-pill" id="syncPill"><i></i><span id="syncPillTxt">Ao vivo · sincronizado com a rádio</span></span><button type="button" id="btnDetails" class="pill neutral" style="min-height:34px;padding:5px 13px;font-size:.8rem" aria-expanded="false" aria-controls="playerDetails">Exibir detalhes</button></div>
+    <!-- v61 · COMPACTAÇÃO (pedido do Marcos): as linhas técnicas da
+         sincronia/áudio continuam existindo e atualizando, mas
+         OCULTAS por padrão atrás do botão "Exibir detalhes" — o
+         player mostra só o essencial (selo de sincronia); nada foi
+         apagado, é 1 toque pra ver e 1 pra recolher -->
+    <div id="playerDetails" hidden>
     <div class="syncline sync-ok" id="syncHint"></div>
     <div class="syncline" id="diagLine" style="font-size:.75rem;opacity:.9" aria-live="polite">Áudio: aguardando a rádio… · volume 90%</div>
+    </div>
     <button type="button" id="radioRetry" class="btn ghost" hidden style="display:block;margin:8px auto 0">Tentar de novo</button>
     <div id="adminQuickBar" hidden>
       <button type="button" id="admRefreshBtn" class="adm-refresh-btn">↻ Atualizar a rádio (servidor geral)</button>
-      <span class="adm-refresh-info" id="admRefreshInfo" role="status">Atualiza o SERVIDOR pra TODOS: mesma faixa, mesmo ponto · vigia confere a cada 2s</span>
+      <button type="button" class="pill neutral" data-details-btn="admRefreshInfo" aria-expanded="false" style="min-height:34px;padding:5px 13px;font-size:.8rem">Exibir</button>
+      <!-- v61 · compactação: a explicação longa do atualizar fica
+           OCULTA por padrão (o resultado do comando também aparece
+           nas mensagens da rádio); o botão Exibir mostra quando o
+           ADM quiser conferir — nada apagado -->
+      <span class="adm-refresh-info" id="admRefreshInfo" role="status" hidden>Atualiza o SERVIDOR pra TODOS: mesma faixa, mesmo ponto · vigia confere a cada 2s</span>
     </div>
     <div id="vinhetaBanner" hidden role="status" aria-live="polite"></div>
 
@@ -2739,6 +2774,23 @@ create policy "radio audio leitura casada com a faixa" on storage.objects
         <li><b>Menu compacto.</b> O menu virou trio principal + <b>grade de atalhos curtos</b> (ícone e nome, sem frase longa): tudo a um toque, sem rolar uma lista enorme — no celular e no PC. Os comandos do ADM ganharam seção própria no menu.</li>
         <li><b>Compartilhar rádio.</b> Menu › <b>Compartilhar rádio</b>: manda o link público direto no <b>WhatsApp</b> ou no <b>Telegram</b> com a mensagem pronta, por e-mail, ou segura o link pra copiar e colar em qualquer direct.</li>
         <li><b>Tutorial em 5 passos.</b> Menu › <b>Como usar</b>: ouvir, criar conta grátis em 3 toques, pedir música, enviar a sua e compartilhar — cada passo com botão que já leva pro lugar certo.</li>
+      </ul>
+
+      <div class="secttl" style="margin-top:24px">Atualizações — quem inseriu</div>
+      <p class="muted" style="font-size:.92rem;margin:2px 0 0">Cada atualização da rádio com o nome de quem inseriu.</p>
+      <ul class="upd-list">
+        <li><span>Rádio 24h sincronizada, um player só para todos</span><span class="upd-who">— Marcos</span></li>
+        <li><span>Comando “Não repetir hoje”</span><span class="upd-who">— Marcos</span></li>
+        <li><span>Bloquear/apagar faixa universal (ADM)</span><span class="upd-who">— Marcos</span></li>
+        <li><span>Atualizar servidor geral</span><span class="upd-who">— Marcos</span></li>
+        <li><span>Vinhetas e locução</span><span class="upd-who">— Marcos</span></li>
+        <li><span>Pedidos de música com aprovação do ADM</span><span class="upd-who">— Marcos</span></li>
+        <li><span>Biblioteca privada de cada artista</span><span class="upd-who">— Marcos</span></li>
+        <li><span>Votação de skip aprovada em 11/12/2026</span><span class="upd-who">— Marcos</span></li>
+        <li><span>Votação de skip v57 (só logado, 1 voto por pessoa por faixa, mínimo 3 votos e 60% dos presentes, cooldown 30s)</span><span class="upd-who rafa">— Rafa</span></li>
+        <li><span>Lounge estilo Habbo</span><span class="upd-who rafa">— Rafa</span></li>
+        <li><span>10 faixas do Tyhell na biblioteca dele</span><span class="upd-who rafa">— Rafa</span></li>
+        <li><span>Revisão de segurança RLS/advance_radio</span><span class="upd-who rafa">— Rafa</span></li>
       </ul>
 
       <div class="secttl" style="margin-top:24px">Linha do tempo da rádio</div>
@@ -4247,6 +4299,8 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     stopListening();
   }
   $("btnListen").addEventListener("click", toggleListen);
+  /* (o botão EXIBIR DETALHES é ligado num script próprio, fora do
+     boot: ele não pode depender do SDK da rádio pra funcionar) */
   /* botão ATUALIZAR A RÁDIO do ADM (tela inicial): atualização manual
      completa — a mesma que o vigia automático usa quando precisa */
   var admRb = $("admRefreshBtn");
@@ -5700,6 +5754,42 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     d.tz = D3.quad.farZ + (D3.quad.nearZ - D3.quad.farZ) * f;
     d.tx = (Math.random() * 2 - 1) * d3HalfW(d.tz) * 0.92;
     d.retargetAt = D3.clock + 4 + Math.random() * 5;
+    /* meu boneco trocou de alvo: avisa a sala (com throttle) pra todo
+       aparelho ver o mesmo passeio — nunca por frame */
+    try { if (d.key && d.key === myPresenceIdentity()) scheduleLoungeTrack(); } catch(e){}
+  }
+  /* ---------- LOUNGE SINCRONIZADO entre aparelhos ----------
+     A posição/alvo do MEU boneco vai no payload de presença
+     (radio-presence) em coordenadas NORMALIZADAS do chão da sala:
+     px/qx = -1..1 na largura daquela profundidade, pz/qz = 0..1 do
+     fundo pra frente. Assim celular e PC (chãos de tamanhos
+     diferentes) convertem pro mesmo ponto. Boneco remoto anda
+     suavemente até o alvo recebido; sem dado fresco (realtime caiu
+     ou aparelho antigo), volta ao passeio local de sempre. */
+  function d3NormPos(x, z){
+    if (!D3.quad) return null;
+    var span = Math.max(0.001, D3.quad.nearZ - D3.quad.farZ);
+    var nz = (z - D3.quad.farZ) / span;
+    nz = Math.max(0, Math.min(1, nz));
+    var hw = Math.max(0.001, d3HalfW(z));
+    var nx = Math.max(-1, Math.min(1, x / hw));
+    return { x: Math.round(nx * 1000) / 1000, z: Math.round(nz * 1000) / 1000 };
+  }
+  function d3DenormPos(nx, nz){
+    if (!D3.quad || typeof nx !== "number" || typeof nz !== "number" || !isFinite(nx) || !isFinite(nz)) return null;
+    var z = D3.quad.farZ + (D3.quad.nearZ - D3.quad.farZ) * Math.max(0, Math.min(1, nz));
+    var x = Math.max(-1, Math.min(1, nx)) * d3HalfW(z) * 0.97;
+    return { x: x, z: z };
+  }
+  function myDancer(){
+    try { return D3.dancers[myPresenceIdentity()] || null; } catch(e){ return null; }
+  }
+  function loungePosPayload(){
+    var d = myDancer();
+    if (!d || !D3.quad) return null;
+    var p = d3NormPos(d.x, d.z), q = d3NormPos(d.tx, d.tz);
+    if (!p || !q) return null;
+    return { px: p.x, pz: p.z, qx: q.x, qz: q.z };
   }
   function d3Box(w, h, dep, color){
     return new THREE.Mesh(new THREE.BoxGeometry(w, h, dep), new THREE.MeshLambertMaterial({ color: color }));
@@ -5766,7 +5856,8 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
       x: 0, z: 0, tx: 0, tz: 0, heading: Math.random() * Math.PI * 2,
       walkPh: Math.random() * 6, ph: Math.random() * 10, speedMul: 0.85 + Math.random() * 0.35,
       spinT: -1, jumpT: -1, nextSpin: 6 + Math.random() * 14, nextJump: 5 + Math.random() * 12,
-      retargetAt: 0, moving: false, bobY: 0, scaleNow: 0.85, mixer: null, label: null
+      retargetAt: 0, moving: false, bobY: 0, scaleNow: 0.85, mixer: null, label: null,
+      remote: false, remoteAt: 0
     };
     if (D3.quad) {
       /* nasce LONGE dos outros: tenta alguns pontos até achar um sem
@@ -5786,7 +5877,15 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
         if (!clash) break;
       }
     }
-    d3PickTarget(d);
+    /* boneco remoto com posição sincronizada nasce ONDE ele está na
+       sala de verdade, já mirando no alvo dele */
+    if (item.pos && !item.self) {
+      var rp = d3DenormPos(item.pos.px, item.pos.pz);
+      var rq = d3DenormPos(item.pos.qx, item.pos.qz);
+      if (rp) { d.x = rp.x; d.z = rp.z; }
+      if (rq) { d.tx = rq.x; d.tz = rq.z; d.remote = true; d.remoteAt = Date.now(); d.retargetAt = D3.clock + 30; }
+    }
+    if (!d.remote) d3PickTarget(d);
     d.obj.position.set(d.x, 0, d.z);
     D3.scene.add(d.obj); D3.scene.add(d.shadow);
     var lab = document.createElement("div");
@@ -5890,10 +5989,18 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     D3.raf = requestAnimationFrame(d3Tick);
   }
   function d3UpdateDancer(d, dt, beat, energy){
+    /* boneco remoto sincronizado: o alvo vem da presença do dono —
+       nada de alvo aleatório local enquanto o dado estiver fresco.
+       Chegou no alvo, dança no lugar até o próximo alvo chegar.
+       Dado velho (realtime caiu): volta ao passeio local. */
+    var remoteFresh = !!(d.remote && (Date.now() - (d.remoteAt || 0)) < 9000);
+    if (d.remote && !remoteFresh) { d.remote = false; d3PickTarget(d); }
     /* --- passeio livre: mira num ponto, vira o corpo e anda até lá --- */
     var dx = d.tx - d.x, dz = d.tz - d.z;
     var dist = Math.sqrt(dx * dx + dz * dz);
-    if (dist < 0.3 || D3.clock > d.retargetAt) d3PickTarget(d);
+    if (!remoteFresh && (dist < 0.3 || D3.clock > d.retargetAt)) d3PickTarget(d);
+    dx = d.tx - d.x; dz = d.tz - d.z;
+    dist = Math.sqrt(dx * dx + dz * dz);
     var want = Math.atan2(dx, dz);
     var diff = d3AngleDiff(want, d.heading);
     var turn = 3.4 * dt;
@@ -5909,10 +6016,10 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     }
     if (D3.quad) {
       var hw = d3HalfW(d.z) * 0.97;
-      if (d.x < -hw) { d.x = -hw; d3PickTarget(d); }
-      if (d.x > hw) { d.x = hw; d3PickTarget(d); }
-      if (d.z < D3.quad.farZ + 0.15) { d.z = D3.quad.farZ + 0.15; d3PickTarget(d); }
-      if (d.z > D3.quad.nearZ - 0.15) { d.z = D3.quad.nearZ - 0.15; d3PickTarget(d); }
+      if (d.x < -hw) { d.x = -hw; if (!remoteFresh) d3PickTarget(d); }
+      if (d.x > hw) { d.x = hw; if (!remoteFresh) d3PickTarget(d); }
+      if (d.z < D3.quad.farZ + 0.15) { d.z = D3.quad.farZ + 0.15; if (!remoteFresh) d3PickTarget(d); }
+      if (d.z > D3.quad.nearZ - 0.15) { d.z = D3.quad.nearZ - 0.15; if (!remoteFresh) d3PickTarget(d); }
     }
     d.scaleNow = d3DepthScale(d.z) * (d.lead ? 1.18 : 1);
     /* --- eventos de dança no andamento: giro 360 e pulinho --- */
@@ -6144,12 +6251,14 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
       /* nome/foto/modelo: do representante; se faltar, completa com
          o que outra sessão do mesmo usuário tiver */
       var nm = rep.name || "", fc = rep.fc || "", md = rep.md || "";
+      var pos = (typeof rep.px === "number" && typeof rep.qx === "number") ? { px: rep.px, pz: rep.pz, qx: rep.qx, qz: rep.qz } : null;
       g.entries.forEach(function(en){
         if (!nm && en.name) nm = en.name;
         if (!fc && en.fc) fc = en.fc;
         if (!md && en.md) md = en.md;
+        if (!pos && en.ls && typeof en.px === "number" && typeof en.qx === "number") pos = { px: en.px, pz: en.pz, qx: en.qx, qz: en.qz };
       });
-      want.push({ key: id, name: nm || "Ouvinte", face: fc, model: md, lead: isArtist, self: id === myPresenceIdentity() });
+      want.push({ key: id, name: nm || "Ouvinte", face: fc, model: md, lead: isArtist, self: id === myPresenceIdentity(), pos: pos });
     });
     want.sort(function(a, b){ return (b.lead ? 2 : 0) + (b.self ? 1 : 0) - ((a.lead ? 2 : 0) + (a.self ? 1 : 0)); });
     want = want.slice(0, D3_MAX);
@@ -6171,7 +6280,20 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
       wantKeys[it.key] = true;
       var ex = D3.dancers[it.key];
       if (!ex) d3AddDancer(it);
-      else if (ex.lead !== !!it.lead) { ex.lead = !!it.lead; if (ex.label) ex.label.classList.toggle("lead", ex.lead); }
+      else {
+        if (ex.lead !== !!it.lead) { ex.lead = !!it.lead; if (ex.label) ex.label.classList.toggle("lead", ex.lead); }
+        /* alvo sincronizado do boneco remoto: ele interpola andando
+           até lá (nunca teleporta, salvo se ficou muito pra trás) */
+        if (!it.self && it.pos) {
+          var rq2 = d3DenormPos(it.pos.qx, it.pos.qz);
+          var rp2 = d3DenormPos(it.pos.px, it.pos.pz);
+          if (rq2) { ex.tx = rq2.x; ex.tz = rq2.z; ex.remote = true; ex.remoteAt = Date.now(); }
+          if (rp2) {
+            var ddx2 = rp2.x - ex.x, ddz2 = rp2.z - ex.z;
+            if (ddx2 * ddx2 + ddz2 * ddz2 > 6.25) { ex.x = rp2.x; ex.z = rp2.z; }
+          }
+        }
+      }
     });
     Object.keys(D3.dancers).forEach(function(k){ if (!wantKeys[k]) d3RemoveDancer(k); });
     layer.hidden = false;
@@ -6212,15 +6334,60 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
      resposta VELHA podia sobrescrever a nova (faixa/presença/chat
      "congelados" na tela). Agora: uma por vez; quem chama durante
      uma em andamento agenda UMA repetição ao final. */
-  var refreshBusy = false, refreshAgain = false;
+  /* ============ v61 · ESTADO NUNCA ANDA PRA TRÁS ============
+     Causa raiz do "pulei e só passou no meu aparelho / tá tocando
+     uma aqui e outra lá": o refresh COMPLETO é lento no celular
+     (busca o radio_state, depois TODAS as faixas). Se o ADM pulava
+     DURANTE um refresh em andamento, esse refresh terminava
+     DEPOIS do pulo e gravava por cima o estado VELHO que ele tinha
+     buscado antes — o aparelho voltava pra música antiga e ficava
+     nela até o fim, enquanto a rádio já tinha avançado 1–2 faixas.
+     Correção: todo radio_state aplicado ganha um carimbo (updated_at
+     ou started_at, o que o servidor devolver). Estado que chega com
+     carimbo MAIS VELHO que o já aplicado e apontando pra outra
+     faixa/início é DESCARTADO — o servidor manda, mas na ordem
+     certa: ninguém regride. Vale pro refresh, pro fast sync e pros
+     comandos (pulo, colocar faixa no ar). */
+  var stateStampApplied = 0;
+  function stateStampOf(st){
+    if (!st) return 0;
+    var v = st.updated_at || st.started_at || null;
+    var ms = v ? new Date(v).getTime() : 0;
+    return isFinite(ms) ? ms : 0;
+  }
+  function applyServerState(ns){
+    if (!ns) return false;
+    var stamp = stateStampOf(ns);
+    if (state && stamp && stateStampApplied && stamp < stateStampApplied &&
+        (ns.current_track_id !== state.current_track_id || (ns.started_at || null) !== (state.started_at || null))) {
+      return false; /* leitura velha chegando atrasada: não regride */
+    }
+    state = Object.assign({}, state || {}, ns);
+    if (stamp > stateStampApplied) stateStampApplied = stamp;
+    return true;
+  }
+  function noteLocalStateStamp(){
+    var s = stateStampOf(state);
+    if (s > stateStampApplied) stateStampApplied = s;
+  }
+
+  var refreshBusy = false, refreshAgain = false, refreshWaiters = [];
+  function refreshDone(){
+    var w = refreshWaiters; refreshWaiters = [];
+    w.forEach(function(r){ try { r(); } catch(e){} });
+  }
   async function refresh(){
-    if (refreshBusy) { refreshAgain = true; return; }
+    /* v61: refresh SEMPRE devolve promessa de verdade — quem chama
+       durante um refresh em andamento espera a REPETIÇÃO dele, em
+       vez de seguir com o estado velho (era o caso do "voltar pra
+       aba": retomava tocando a música antiga) */
+    if (refreshBusy) { refreshAgain = true; return new Promise(function(res){ refreshWaiters.push(res); }); }
     refreshBusy = true;
     try {
       measureClockOffset(false);
       var s = await db.from("radio_state").select("*").eq("id", 1).single();
       if (s.error) throw s.error;
-      if (s.data) state = s.data;
+      if (s.data) applyServerState(s.data);
       /* privacidade já na consulta: faixa privada de outro artista nem é
          pedida ao servidor — visitante só recebe o que não é privado, e
          quem está logado recebe as privadas apenas se forem dele */
@@ -6255,7 +6422,12 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
       var newTid = state ? state.current_track_id : null;
       /* o servidor trocou a faixa: some o aviso de "aguardando avançar" */
       if (prevStateTrackId !== "__init__" && prevStateTrackId !== newTid) { var smQ = $("stallMsg"); if (smQ) smQ.textContent = ""; }
-      var serverSwitched = prevStateTrackId !== "__init__" && prevStateTrackId !== newTid;
+      /* v61: a troca TAMBÉM é detectada pelo que está CARREGADO no
+         player — o fast sync atualiza prevStateTrackId antes do
+         refresh rodar, e a detecção antiga (só pelo prev) morria:
+         o refresh não pausava a música velha nem carregava a nova */
+      var serverSwitched = (prevStateTrackId !== "__init__" && prevStateTrackId !== newTid) ||
+        !!(player.dataset.id && player.dataset.id !== newTid);
       if (serverSwitched) lastServerSwitchAt = Date.now();
       if (serverSwitched && player.dataset.id && player.dataset.id !== newTid) {
         try { player.pause(); } catch(e){}
@@ -6311,7 +6483,8 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     try { scheduleNextAdvance(); } catch(e){}
     try { followServerTrack(); } catch(e){}
     refreshBusy = false;
-    if (refreshAgain) { refreshAgain = false; setTimeout(refresh, 60); }
+    if (refreshAgain) { refreshAgain = false; setTimeout(function(){ refresh().then(refreshDone, refreshDone); }, 60); }
+    else refreshDone();
   }
 
   /* ================= SINCRONIA RÁPIDA (v55) =================
@@ -6404,11 +6577,25 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
       var changed = !state || ns.current_track_id !== state.current_track_id || (ns.started_at || null) !== (state.started_at || null) || !!ns.is_on !== !!state.is_on;
       if (!changed) { try { followServerTrack(); } catch(e){} fastSyncBusy = false; return; }
       var prevId = state ? state.current_track_id : null;
-      /* preserva campos que a consulta leve não traz */
-      state = Object.assign({}, state || {}, ns);
+      /* preserva campos que a consulta leve não traz; v61: leitura
+         VELHA (buscada antes de um pulo) é descartada, não regride */
+      if (!applyServerState(ns)) { fastSyncBusy = false; return; }
       prevStateTrackId = ns.current_track_id;
       prevStartedAt = ns.started_at || null;
       lastServerSwitchAt = Date.now();
+      /* v61: trocou a faixa no servidor = a música VELHA para NESTE
+         instante neste aparelho, mesmo que a faixa nova ainda não
+         esteja na lista local (foi o que o Marcos acabou de colocar):
+         antes nada pausava o áudio antigo aqui, ele tocava até o fim
+         sozinho enquanto a rádio já ia 1–2 faixas na frente — o
+         "tá tocando uma aqui e outra lá". O refresh completo que
+         roda logo abaixo traz a faixa nova e o followServerTrack
+         carrega ela no ponto ao vivo. */
+      if (prevId !== ns.current_track_id && player.dataset.id && player.dataset.id !== ns.current_track_id) {
+        try { player.pause(); } catch(e){}
+        delete player.dataset.id;
+        try { ytPauseVideo(); } catch(e){}
+      }
       try { followServerTrack(); } catch(e){}
       try { renderStage(); } catch(e){}
       if (prevId !== ns.current_track_id && ns.is_on && ns.current_track_id) { try { vinAutoOnTrackChange(ns.current_track_id); } catch(e){} }
@@ -8198,12 +8385,19 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
          avisava. Agora: leitura leve de 1 linha, claim com nova
          tentativa (sem nunca pular a faixa NOVA que entrou no
          lugar) e o resultado aparece na tela pro ADM. */
-      if (!isAdmin() || !state || skipBusy) return;
+      if (!isAdmin() || skipBusy) return;
+      if (!state) { setMsg("radioMsg", "A rádio ainda está carregando neste aparelho — espera um instante e toca em pular de novo.", "err"); return; }
       skipBusy = true;
-      /* confere o estado FRESCO do servidor antes de mirar a faixa:
-         com o snapshot local velho, o skip mirava uma faixa que já
-         tinha saído do ar — e o pulo "só passava" neste aparelho */
-      try { await refresh(); } catch(e){}
+      /* v61: mira a faixa por UMA leitura leve do radio_state (1
+         linha, fresca) — a versão anterior rodava o refresh COMPLETO
+         aqui E outro dentro do doAdvance: dois downloads da lista
+         inteira antes de gravar qualquer coisa, e o clique "não
+         funcionava" por segundos no celular. A fila fresca continua
+         sendo conferida UMA vez, dentro do doAdvance (manual). */
+      try {
+        var frS = await db.from("radio_state").select("*").eq("id", 1).single();
+        if (!frS.error && frS.data) applyServerState(frS.data);
+      } catch(e){}
       if (!state || !state.is_on) { skipBusy = false; setMsg("radioMsg", "A rádio está parada — liga a rádio pra pular de faixa.", "err"); return; }
       var wantId = state.current_track_id || null;
       setMsg("radioMsg", "Pulando pra próxima faixa pra todo mundo…", "");
@@ -8565,6 +8759,37 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
      pelo CLAIM (compare-and-swap no radio_state): casa
      current_track_id + updated_at do snapshot; quem perde a corrida
      recebe 0 linhas de volta e desiste — clique duplo não pula duas. */
+  /* ============ v61 · COLOCAR FAIXA NO AR SEM DESSINCRONIZAR ============
+     "Marcos coloca faixa, a rádio do Rafa toca outra": os caminhos
+     de colocar faixa no ar (envio direto, pedido do ADM, aprovação
+     de pedido e de YouTube) decidiam "a rádio está livre?" pelo
+     snapshot LOCAL (state.current_track_id) e gravavam o
+     radio_state SEM condição. Com o snapshot velho, o ADM achava a
+     rádio livre e sobrescrevia a faixa que os outros estavam
+     ouvindo — ou achava ocupada e a faixa nunca entrava.
+     Agora: leitura FRESCA do servidor (1 linha) + escrita
+     CONDICIONAL (só grava se o servidor CONTINUAR sem faixa no
+     ar). Quem perde a corrida não sobrescreve nada: a faixa fica
+     na fila e toca na ordem, igual pra todo mundo. */
+  async function tryStartTrackNow(id){
+    if (!id) return false;
+    try {
+      var fr = await db.from("radio_state").select("*").eq("id", 1).single();
+      if (fr.error || !fr.data) return false;
+      applyServerState(fr.data);
+      if (!fr.data.is_on || fr.data.current_track_id) return false;
+      var startedIso = new Date().toISOString();
+      var up = await db.from("radio_state").update({ current_track_id: id, started_at: startedIso, is_on: true }).eq("id", 1).is("current_track_id", null).select("id");
+      if (up.error || !up.data || !up.data.length) return false;
+      await db.from("tracks").update({ status: "playing" }).eq("id", id);
+      state = Object.assign({}, state || {}, { current_track_id: id, started_at: startedIso, is_on: true });
+      var stm = new Date(startedIso).getTime();
+      if (isFinite(stm) && stm > stateStampApplied) stateStampApplied = stm;
+      lastServerSwitchAt = Date.now();
+      try { followServerTrack(); } catch(e){}
+      return true;
+    } catch(e){ return false; }
+  }
   var skipBusy = false;
   var toggleBusy = false;
   var blockPrevStatus = {}; /* status de cada faixa antes do bloqueio do ADM (pra desbloquear fiel) */
@@ -8628,6 +8853,19 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     };
     var attempts = manual ? 3 : 1;
     for (var att = 0; att < attempts; att++) {
+      /* v61: tentativa nova = próxima faixa RECALCULADA do estado e
+         da fila frescos relidos no fim da tentativa anterior — antes
+         o payload era montado UMA vez antes do loop e a repetição
+         gravava a "próxima" de uma fila que já tinha mudado */
+      if (att > 0) {
+        curA = current();
+        n = nextTrack();
+        payload = {
+          current_track_id: n ? n.id : null,
+          started_at: n ? new Date().toISOString() : null,
+          is_on: true
+        };
+      }
       var expect = {
         id: state.current_track_id || null,
         started: state.started_at || null,
@@ -8649,6 +8887,7 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
         advancingAt = Date.now();
         lastServerSwitchAt = Date.now();
         state = Object.assign({}, state, pl);
+        noteLocalStateStamp();
         try { followServerTrack(); } catch(e){}
         try { fastStateSync(); } catch(e){}
         refresh();
@@ -8720,7 +8959,15 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
          OUTRA por cima (o caso do Rafa: entrou e já tinham passado
          2 músicas). O RPC acima segue livre: quem decide nele é o
          servidor, com o relógio dele. */
-      if (now - advRpc.endAt >= 2500 && advRpc.claimTrack !== cur.id && now - (lastServerSwitchAt || 0) > 6000) {
+      /* v61: o claim local só sai de aparelho que CARREGOU/TOCOU
+         esta faixa — ou se ela está MUITO vencida (20s+, rádio
+         abandonada). Um aparelho atrasado, que nunca carregou a
+         faixa atual (ficou preso na anterior), NÃO pula a faixa que
+         ele nem ouviu: era ele que "pulava 2 músicas" no aparelho
+         dos outros. Sem claim, ele só confere o estado (fast sync /
+         RPC abaixo) e entra na faixa certa. */
+      if (now - advRpc.endAt >= 2500 && advRpc.claimTrack !== cur.id && now - (lastServerSwitchAt || 0) > 6000 &&
+          (player.dataset.id === cur.id || (localDur > 0 && liveOffset() >= localDur + 20))) {
         advRpc.claimTrack = cur.id;
         advRpc.busy = true; advRpc.lastAt = now; advRpc.lastTrack = cur.id;
         try { await doAdvance(); } catch(e){}
@@ -9498,15 +9745,12 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
           var again = await db.from("tracks").select("id").eq("storage_path", path).maybeSingle();
           if (!(again && again.data && again.data.id)) throw ins.error;
         }
-        /* mandou direto pra rádio, fila vazia e rádio ligada: já entra tocando */
-        if (sendDest === "radio" && state && state.is_on && !state.current_track_id) {
+        /* mandou direto pra rádio e o SERVIDOR está livre: já entra
+           tocando (v61: decisão fresca + escrita condicional —
+           tryStartTrackNow; se já tem faixa no ar, esta fica na fila) */
+        if (sendDest === "radio") {
           var t = await db.from("tracks").select("*").eq("storage_path", path).maybeSingle();
-          if (t.data) {
-            await db.from("tracks").update({ status: "playing" }).eq("id", t.data.id);
-            await db.from("radio_state").update({
-              current_track_id: t.data.id, started_at: new Date().toISOString(), is_on: true
-            }).eq("id", 1);
-          }
+          if (t.data) await tryStartTrackNow(t.data.id);
         }
         setMsg("msg", sendDest === "radio"
           ? "Na fila! Quando chegar a vez dela, toca sozinha na rádio."
@@ -10789,15 +11033,9 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
         var r = await db.from("tracks").update(enterQueuePayload(t)).eq("id", id);
         if (r.error) throw r.error;
         t.status = "queued";
-        /* rádio ligada e nada no ar: já entra tocando, igual ao
-           envio direto pra fila fazia */
-        if (state && state.is_on && !state.current_track_id) {
-          try {
-            await db.from("tracks").update({ status: "playing" }).eq("id", id);
-            await db.from("radio_state").update({ current_track_id: id, started_at: new Date().toISOString(), is_on: true }).eq("id", 1);
-            t.status = "playing";
-          } catch(e){}
-        }
+        /* rádio livre NO SERVIDOR: já entra tocando (v61:
+           tryStartTrackNow — decisão fresca, escrita condicional) */
+        if (await tryStartTrackNow(id)) t.status = "playing";
         lcPostRequestNote("♪ Pediu pra rádio: " + t.title + (t.artist ? " — " + t.artist : ""), id);
         lcReqToggle(false);
         lcSetMsg("Você é o ADM: “" + t.title + "” entrou direto na fila da rádio.");
@@ -10840,14 +11078,9 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
       var r = await db.from("tracks").update(enterQueuePayload(t)).eq("id", trackId);
       if (r.error) throw r.error;
       t.status = "queued";
-      /* rádio ligada e nada no ar: o pedido aprovado já entra tocando */
-      if (state && state.is_on && !state.current_track_id) {
-        try {
-          await db.from("tracks").update({ status: "playing" }).eq("id", trackId);
-          await db.from("radio_state").update({ current_track_id: trackId, started_at: new Date().toISOString(), is_on: true }).eq("id", 1);
-          t.status = "playing";
-        } catch(e){}
-      }
+      /* rádio livre NO SERVIDOR: o pedido aprovado já entra tocando
+         (v61: tryStartTrackNow — decisão fresca, escrita condicional) */
+      if (await tryStartTrackNow(trackId)) t.status = "playing";
       lcPostNote("✓ Pedido aprovado pelo ADM: " + t.title + (t.artist ? " — " + t.artist : "") + " entrou na fila da rádio.", "chat");
       lcSetMsg("Pedido aprovado: “" + t.title + "” entrou na fila da rádio.");
       setMsg("radioMsg", "✓ Pedido aprovado: “" + t.title + "” entrou na fila!", "ok");
@@ -10913,14 +11146,9 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
         if (up.error) throw up.error;
         t.status = "queued";
       }
-      /* rádio ligada e nada no ar: o pedido aprovado já entra tocando */
-      if (state && state.is_on && !state.current_track_id) {
-        try {
-          await db.from("tracks").update({ status: "playing" }).eq("id", t.id);
-          await db.from("radio_state").update({ current_track_id: t.id, started_at: new Date().toISOString(), is_on: true }).eq("id", 1);
-          t.status = "playing";
-        } catch(e){}
-      }
+      /* rádio livre NO SERVIDOR: o pedido aprovado já entra tocando
+         (v61: tryStartTrackNow — decisão fresca, escrita condicional) */
+      if (await tryStartTrackNow(t.id)) t.status = "playing";
       lcPostNote("✓ Pedido aprovado pelo ADM: " + t.title + (t.artist ? " — " + t.artist : "") + " entrou na fila da rádio.", "chat");
       lcSetMsg("Pedido do YouTube aprovado: “" + t.title + "” entrou na fila de espera — toca quando chegar a vez.");
       setMsg("radioMsg", "✓ YouTube aprovado: “" + t.title + "” foi pra fila de espera!", "ok");
@@ -12509,6 +12737,258 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     lcSend();
   };
 
+  /* ============ VOTAÇÃO DE SKIP (v57 · regras do Rafa) ============
+     Usuário comum NÃO pula sozinho: a galera vota e quem decide é o
+     SERVIDOR (RPC vote_to_skip): só logado, 1 voto por pessoa por
+     faixa, pula com mínimo de 3 votos E pelo menos 60% dos ouvintes
+     presentes, com 1–2 ouvintes não pula, cooldown de 30s entre
+     pulos por votação. O ADM mantém o pulo imediato que já existe.
+     Contador ao vivo: realtime na tabela skip_votes + polling leve
+     de reserva via skip_vote_status(). Se as RPCs ainda não
+     existirem no servidor (SQL não rodado), a votação aparece como
+     indisponível no momento e NADA quebra: rádio, player e
+     sincronia seguem exatamente como estavam. */
+  var SV = {
+    available: null,      /* null = ainda não sabe · true/false depois da 1ª resposta */
+    trackId: null, votes: 0, needed: 0, present: 0,
+    already: false, cooldown: 0, canSkip: false, isOn: false,
+    busy: false, fetching: false, lastFetchAt: 0, meId: undefined,
+    msg: "", msgOk: false, msgUntil: 0, rtCh: null, rtRetryAt: 0
+  };
+  function svTrackId(){ return (state && state.is_on && state.current_track_id) ? state.current_track_id : null; }
+  function svSetMsg(txt, ok, holdMs){
+    SV.msg = txt || ""; SV.msgOk = !!ok;
+    SV.msgUntil = holdMs ? Date.now() + holdMs : 0;
+    renderSkipVote();
+  }
+  function svApply(d){
+    if (!d || typeof d !== "object") return;
+    if (Array.isArray(d)) d = d[0] || {};
+    SV.available = true;
+    if ("track_id" in d) SV.trackId = d.track_id || null;
+    if (typeof d.votes === "number") SV.votes = d.votes;
+    if (typeof d.needed === "number") SV.needed = d.needed;
+    if (typeof d.present === "number") SV.present = d.present;
+    if ("already_voted" in d) SV.already = !!d.already_voted;
+    if (typeof d.cooldown_remaining === "number") SV.cooldown = Math.max(0, Math.ceil(d.cooldown_remaining));
+    if ("can_skip_by_vote" in d) SV.canSkip = !!d.can_skip_by_vote;
+    if ("is_on" in d) SV.isOn = !!d.is_on;
+  }
+  function renderSkipVote(){
+    var bar = $("skipVoteBar"); if (!bar) return;
+    var tid = svTrackId();
+    bar.hidden = !tid;
+    if (!tid) return;
+    var btn = $("btnVoteSkip"), cnt = $("skipVoteCount"), msg = $("skipVoteMsg");
+    if (!btn || !cnt || !msg) return;
+    /* contador ao vivo no formato pedido: "X de Y necessários" */
+    if (SV.available && SV.needed > 0) {
+      cnt.textContent = SV.votes + " de " + SV.needed + " necessários" +
+        (SV.present > 0 ? " · " + SV.present + (SV.present === 1 ? " ouvindo" : " ouvindo") : "");
+    } else if (SV.available && SV.votes > 0) {
+      cnt.textContent = SV.votes + (SV.votes === 1 ? " voto" : " votos");
+    } else {
+      cnt.textContent = "";
+    }
+    var transient = SV.msg && (!SV.msgUntil || Date.now() < SV.msgUntil);
+    if (!me) {
+      /* visitante: vê que precisa entrar pra votar */
+      btn.disabled = false;
+      btn.classList.remove("voted");
+      btn.textContent = "⏭ Votar para pular";
+      msg.textContent = transient ? SV.msg : "Entre na conta para votar — a faixa só pula com a galera votando junto.";
+      msg.className = "skipvote-msg" + (transient && SV.msgOk ? " ok" : "");
+      return;
+    }
+    if (SV.available === false) {
+      btn.disabled = true;
+      btn.classList.remove("voted");
+      btn.textContent = "⏭ Votar para pular";
+      msg.textContent = "Votação para pular indisponível no momento — a rádio segue normal, sem pulo por voto por enquanto.";
+      msg.className = "skipvote-msg";
+      return;
+    }
+    if (SV.already) {
+      btn.disabled = true;
+      btn.classList.add("voted");
+      btn.textContent = "✓ Você já votou para pular";
+    } else if (SV.cooldown > 0) {
+      btn.disabled = true;
+      btn.classList.remove("voted");
+      btn.textContent = "⏳ Votar para pular (" + SV.cooldown + "s)";
+    } else {
+      btn.disabled = SV.busy;
+      btn.classList.remove("voted");
+      btn.textContent = SV.busy ? "Votando…" : "⏭ Votar para pular";
+    }
+    if (transient) {
+      msg.textContent = SV.msg;
+      msg.className = "skipvote-msg" + (SV.msgOk ? " ok" : "");
+    } else if (SV.already) {
+      msg.textContent = "Seu voto já entrou nesta faixa — 1 voto por pessoa. Se a galera alcançar o necessário, a faixa pula pra todo mundo.";
+      msg.className = "skipvote-msg ok";
+    } else if (SV.cooldown > 0) {
+      msg.textContent = "Cooldown de 30s entre pulos por votação — libera em " + SV.cooldown + "s.";
+      msg.className = "skipvote-msg";
+    } else if (SV.available && SV.present > 0 && SV.present < 3) {
+      msg.textContent = "Com 1–2 ouvintes a faixa não pula por votação — precisa de pelo menos 3 ouvintes presentes (agora: " + SV.present + ").";
+      msg.className = "skipvote-msg";
+    } else {
+      msg.textContent = "Só pula com mínimo de 3 votos e 60% dos ouvintes presentes — quem decide é o servidor, todo mundo junto.";
+      msg.className = "skipvote-msg";
+    }
+  }
+  async function fetchSkipVoteStatus(){
+    if (SV.fetching || !db) return;
+    if (!svTrackId()) { renderSkipVote(); return; }
+    SV.fetching = true; SV.lastFetchAt = Date.now();
+    try {
+      var r = await db.rpc("skip_vote_status");
+      if (r && r.error) throw r.error;
+      svApply(r ? r.data : null);
+    } catch(e) {
+      /* RPC ainda não existe no servidor (ou falhou): degrada com
+         elegância, sem tocar na rádio/player/sincronia */
+      SV.available = false;
+    }
+    SV.fetching = false;
+    renderSkipVote();
+  }
+  function svReasonMsg(d){
+    var reason = (d && d.reason) ? String(d.reason) : "";
+    if (SV.cooldown > 0 || /cooldown/i.test(reason)) return "Cooldown entre pulos por votação — aguarda " + Math.max(1, SV.cooldown) + "s e vota de novo.";
+    if (SV.already || /already/i.test(reason)) return "Você já votou nesta faixa — é 1 voto por pessoa por faixa.";
+    if (/login|auth|entrar/i.test(reason)) return "Entre na conta para votar.";
+    if ((SV.present > 0 && SV.present < 3) || /listener|present|ouvint|few|minimum|minimo/i.test(reason)) return "Precisa de pelo menos 3 ouvintes presentes pra votação pular a faixa" + (SV.present > 0 ? " (agora: " + SV.present + ")" : "") + ".";
+    if (/off|parada|no_track|sem_faixa/i.test(reason)) return "A rádio não está tocando agora — a votação abre com a faixa no ar.";
+    return "Não deu pra registrar o voto agora — a rádio segue normal, tenta de novo em instantes.";
+  }
+  async function voteToSkip(){
+    if (!me) { showView("account"); return; }
+    if (SV.busy || SV.already || SV.cooldown > 0 || SV.available === false) return;
+    if (!svTrackId()) return;
+    SV.busy = true; renderSkipVote();
+    try {
+      var r = await db.rpc("vote_to_skip");
+      if (r && r.error) throw r.error;
+      var d = (r && r.data) || {};
+      if (Array.isArray(d)) d = d[0] || {};
+      svApply(d);
+      if (d.skipped) {
+        svSetMsg("A galera votou e a faixa pulou pra todo mundo! ⏭ Nova música no ar.", true, 8000);
+        try { refresh(); } catch(e){}
+      } else if (d.ok) {
+        svSetMsg("Voto registrado! " + SV.votes + " de " + Math.max(SV.needed, 3) + " necessários.", true, 6000);
+      } else {
+        svSetMsg(svReasonMsg(d), false, 6000);
+      }
+    } catch(e) {
+      SV.available = false;
+      svSetMsg("Votação para pular indisponível no momento — a rádio segue normal.", false, 6000);
+    }
+    SV.busy = false;
+    renderSkipVote();
+    fetchSkipVoteStatus();
+  }
+  /* realtime na skip_votes: o contador sobe ao vivo em todo aparelho;
+     se a tabela ainda não existir, o canal erra em silêncio e o
+     polling leve segura a barra (com nova tentativa espaçada) */
+  function subscribeSkipVotes(){
+    if (!db || SV.rtCh) return;
+    try {
+      SV.rtCh = db.channel("skip-votes-rt")
+        .on("postgres_changes", { event: "*", schema: "public", table: "skip_votes" }, function(){
+          if (Date.now() - SV.lastFetchAt > 700) fetchSkipVoteStatus();
+        })
+        .subscribe(function(status){
+          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+            var ch = SV.rtCh; SV.rtCh = null;
+            try { if (ch) db.removeChannel(ch); } catch(e){}
+            if (Date.now() > SV.rtRetryAt) {
+              SV.rtRetryAt = Date.now() + 45000;
+              setTimeout(subscribeSkipVotes, 45000);
+            }
+          }
+        });
+    } catch(e){ SV.rtCh = null; }
+  }
+  var svBtn = $("btnVoteSkip");
+  if (svBtn) svBtn.addEventListener("click", voteToSkip);
+  subscribeSkipVotes();
+  /* polling leve de reserva + relógio da votação (1s): troca de
+     faixa zera o voto, cooldown desce na tela, login/logout reabre
+     a consulta. Nada aqui mexe no player nem na sincronia. */
+  setInterval(function(){
+    var tid = svTrackId();
+    var meId = me ? me.id : null;
+    if (meId !== SV.meId) {
+      SV.meId = meId; SV.available = null; SV.already = false;
+      try { HB.unavailableUntil = 0; } catch(e){}
+      if (tid) fetchSkipVoteStatus();
+    }
+    if (tid !== SV.trackId) {
+      var hadVotes = SV.votes > 0 || SV.already;
+      var wasTrack = SV.trackId;
+      SV.trackId = tid; SV.votes = 0; SV.needed = 0; SV.already = false; SV.canSkip = false;
+      if (tid && wasTrack && hadVotes) {
+        svSetMsg("A faixa pulou! ⏭ Nova música no ar pra todo mundo.", true, 7000);
+      }
+      if (tid) fetchSkipVoteStatus();
+    }
+    if (SV.cooldown > 0) SV.cooldown--;
+    renderSkipVote();
+  }, 1000);
+  setInterval(function(){
+    if (document.hidden) return;
+    if (svTrackId()) fetchSkipVoteStatus();
+  }, 6000);
+  renderSkipVote();
+
+  /* ============ HEARTBEAT DE PRESENÇA (contagem dos 60%) ============
+     Logado e ouvindo: heartbeat_listener(true) a cada ~15s.
+     Pausou/saiu: heartbeat_listener(false). Visitante não chama.
+     É assim que o servidor conta os presentes pra votação de skip.
+     Falha de heartbeat NUNCA trava a rádio: erro é engolido e a
+     próxima tentativa é espaçada. */
+  var HB = { active: false, lastSentAt: 0, paramKey: null, unavailableUntil: 0 };
+  function hbIsListening(){
+    return !!(me && listening && state && state.is_on &&
+      (!player.paused || (typeof YTR !== "undefined" && YTR.playing)));
+  }
+  async function hbSend(on){
+    if (!db) return;
+    if (!on && !HB.active && !HB.paramKey) return;
+    if (Date.now() < HB.unavailableUntil) return;
+    var keys = HB.paramKey ? [HB.paramKey] : ["p_listening", "listening", "is_listening", "p_is_listening", "p_on"];
+    for (var i = 0; i < keys.length; i++) {
+      try {
+        var params = {}; params[keys[i]] = !!on;
+        var r = await db.rpc("heartbeat_listener", params);
+        if (r && r.error) throw r.error;
+        HB.paramKey = keys[i];
+        HB.active = !!on;
+        HB.lastSentAt = Date.now();
+        return;
+      } catch(e) { /* tenta o próximo nome de parâmetro */ }
+    }
+    /* RPC ainda não existe no servidor: espera antes de tentar de
+       novo pra não martelar — a rádio nem percebe. Falha ao sair
+       (false) não bloqueia o próximo heartbeat de entrada. */
+    if (on) HB.unavailableUntil = Date.now() + 120000;
+    HB.active = !!on;
+    HB.lastSentAt = Date.now();
+  }
+  setInterval(function(){
+    try {
+      var on = hbIsListening();
+      if (on && (!HB.active || Date.now() - HB.lastSentAt >= 15000)) hbSend(true);
+      else if (!on && HB.active) hbSend(false);
+    } catch(e){}
+  }, 1000);
+  window.addEventListener("pagehide", function(){
+    try { if (HB.active) hbSend(false); } catch(e){}
+  });
+
   /* ---------- PRESENÇA: quantas PESSOAS estão na rádio agora ----------
      Canal presence do Supabase com chave ALEATÓRIA por aparelho/sessão
      (cada conexão precisa da sua), mas a contagem e os bonecos são
@@ -12525,17 +13005,42 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
   function myPresencePayload(){
     var fc = profileImgOf(profile) || (me && avatarMap[me.id]) || "";
     if (!fc) fc = characterOf(profile) || (me && charMap[me.id]) || "";
-    return {
+    var lsNow = (listening && state && state.is_on && (!player.paused || (typeof YTR !== "undefined" && YTR.playing))) ? 1 : 0;
+    var p = {
       at: Date.now(),
       name: (profile && profile.display_name) || "",
       uid: me ? me.id : "",
-      ls: (listening && state && state.is_on && (!player.paused || (typeof YTR !== "undefined" && YTR.playing))) ? 1 : 0,
+      ls: lsNow,
       dj: danceJoinOf(profile) ? 1 : 0,
       fc: fc,
       md: modelOf(profile) || ""
     };
+    /* posição/alvo normalizados do meu boneco: todo aparelho vê o
+       mesmo lounge. Só quem está ouvindo (ls=1) manda posição —
+       pausou/saiu, some da sala como sempre. */
+    if (lsNow) {
+      try {
+        var lp = loungePosPayload();
+        if (lp) { p.px = lp.px; p.pz = lp.pz; p.qx = lp.qx; p.qz = lp.qz; }
+      } catch(e){}
+    }
+    return p;
   }
-  function presenceSig(p){ return p.name + "|" + p.ls + "|" + p.dj + "|" + p.fc + "|" + p.md + "|" + p.uid; }
+  function presenceSig(p){
+    return p.name + "|" + p.ls + "|" + p.dj + "|" + p.fc + "|" + p.md + "|" + p.uid +
+      "|" + (typeof p.qx === "number" ? p.qx.toFixed(2) + "," + p.qz.toFixed(2) : "");
+  }
+  /* throttle da posição do lounge: no máximo 1 track a cada ~2s,
+     disparado na troca de alvo (scheduleLoungeTrack) e num relógio
+     leve de 2s enquanto meu boneco está na sala — nunca por frame */
+  var loungeTrackLastAt = 0, loungeTrackTimer = 0;
+  function scheduleLoungeTrack(){
+    if (!presenceCh || !presenceReady) return;
+    var wait = 2000 - (Date.now() - loungeTrackLastAt);
+    if (wait <= 0) { forceTrackPresence(); return; }
+    if (loungeTrackTimer) return;
+    loungeTrackTimer = setTimeout(function(){ loungeTrackTimer = 0; forceTrackPresence(); }, wait);
+  }
   function retrackPresence(){
     if (!presenceCh || !presenceReady) return;
     var p = myPresencePayload();
@@ -12548,6 +13053,7 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     if (!presenceCh || !presenceReady) return;
     var p = myPresencePayload();
     lastPresenceSig = presenceSig(p);
+    loungeTrackLastAt = Date.now();
     try { presenceCh.track(p); } catch(e){}
   }
   function updatePresenceCount(){
@@ -12597,6 +13103,12 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     /* heartbeat curto: renova o "at" a cada 8s com a página visível —
        sem ele, a presença expira em ~20s nas outras telas e o boneco some */
     setInterval(function(){ if (!document.hidden) forceTrackPresence(); }, 8000);
+    /* posição do lounge: renova a cada ~2s SÓ se meu boneco está na
+       sala ouvindo (throttle em scheduleLoungeTrack/forceTrack) */
+    setInterval(function(){
+      if (document.hidden || !presenceReady) return;
+      try { if (myDancer() && listening) scheduleLoungeTrack(); } catch(e){}
+    }, 2000);
     document.addEventListener("visibilitychange", function(){
       if (!document.hidden) { forceTrackPresence(); setTimeout(updatePresenceCount, 400); }
     });
@@ -12941,6 +13453,44 @@ window.RC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJz
     syncBottom("lcCollapseBottom", "loungeChat");
     syncBottom("chatCollapseBottom", "chatPanel");
     wireDm();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
+  else wire();
+})();
+</script>
+<script>
+/* v61: botão EXIBIR DETALHES do player — script próprio e
+   independente do boot da rádio: mostra/oculta as linhas técnicas
+   (sincronia detalhada + diagnóstico do áudio) mesmo se o SDK do
+   servidor falhar ao carregar neste aparelho */
+(function(){
+  function wire(){
+    var btn = document.getElementById("btnDetails");
+    var box = document.getElementById("playerDetails");
+    if (btn && box && !btn.dataset.wired) {
+      btn.dataset.wired = "1";
+      btn.addEventListener("click", function(){
+        box.hidden = !box.hidden;
+        btn.textContent = box.hidden ? "Exibir detalhes" : "Ocultar detalhes";
+        btn.setAttribute("aria-expanded", box.hidden ? "false" : "true");
+      });
+    }
+    /* botões EXIBIR genéricos da compactação (data-details-btn =
+       id do elemento oculto que ele mostra/oculta) */
+    var extras = document.querySelectorAll("[data-details-btn]");
+    for (var i = 0; i < extras.length; i++) {
+      (function(b){
+        if (b.dataset.wired) return;
+        b.dataset.wired = "1";
+        b.addEventListener("click", function(){
+          var t = document.getElementById(b.getAttribute("data-details-btn"));
+          if (!t) return;
+          t.hidden = !t.hidden;
+          b.textContent = t.hidden ? "Exibir" : "Ocultar";
+          b.setAttribute("aria-expanded", t.hidden ? "false" : "true");
+        });
+      })(extras[i]);
+    }
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
   else wire();
